@@ -29,7 +29,7 @@ For the final build, we paired **JetBrains Rider** (our primary IDE workspace in
 ### Phase 1: Structured 4-Round `/grill-me` Design Interview
 Instead of prompting *"make me a memory game,"* we ran a structured 4-round `/grill-me` specification interview inside **JetBrains Air** to lock every gameplay invariant before scaffolding:
 
-1. **Core Loop & Booth Hook:** Locked the 2-second booth pitch, untimed pre-game briefing modal (`TitleScreen.ts`), 3-picks-per-wave loop, and non-respawning 20-item Vault progression so full runs finish in under 3 minutes.
+1. **Core Loop & Booth Hook:** Locked the 2-second booth pitch, untimed pre-game briefing modal (`TitleScreen.ts`), 3-picks-per-wave loop, and non-respawning 20-item Vault progression so full runs finish with a speed bonus for finishing under three minutes.
 2. **Risk-Reward Tuning:** Three lives per run, no refills, and **3 Coins = 1 X-Ray Scan** (Space). The same red insect marks danger in the guide and in revealed crates. Players can pause with **Tutorial** and resume without losing time.
 3. **Catalog & Brand Hygiene:** Fixed the exact 20-tool catalog in `src/domain/catalog/JetBrainsCatalog.ts` using official SVGs from `@jetbrains/logos`, complete with JetBrains trademark attribution and build-time `NOTICES.txt` generation.
 4. **Offline Kiosk Resilience:** Required zero external runtime network requests, an immediate **Back to start** action, a 20-second idle auto-reset (automatically paused while typing initials), and dual-monitor `?view=board` synchronization via `BroadcastChannel` + `localStorage`.

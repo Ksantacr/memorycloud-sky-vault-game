@@ -4,7 +4,7 @@
 
 **"A storm glitch locked all 20 JetBrains tools in Cloud9's Sky Vault. Track the crates. Dodge the Bugs. Restore 100%."**
 
-**MemoryCloud: Sky Vault** is a fast, sunlit 3D arcade memory mini-game built for live Cloud9 & JetBrains event booths and instant browser play. Players memorize drifting 3D vault crates, track choreographed slow-to-fast trajectories, dodge red Glitch Bugs, trigger holographic X-Ray Scans, and rescue all **20 non-respawning JetBrains tools** in under 3 minutes.
+**MemoryCloud: Sky Vault** is a fast, sunlit 3D arcade memory mini-game built for live Cloud9 & JetBrains event booths and instant browser play. Players memorize drifting 3D vault crates, track choreographed slow-to-fast trajectories, dodge red Glitch Bugs, trigger holographic X-Ray Scans, and rescue all **20 non-respawning JetBrains tools** with a speed bonus for finishing under three minutes.
 
 - **Live Demo:** [MemoryCloud](https://ksantacr.github.io/memorycloud-sky-vault-game/)
 - **Demo Video:** [Demo](https://www.youtube.com/watch?v=ak20bcIEOO0)
