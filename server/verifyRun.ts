@@ -16,7 +16,7 @@ type VerifiedScore = Omit<LeaderboardEntry, 'id'>
 
 const MAX_ACTIONS = 180
 const MAX_PLAY_MS = 600_000
-const TICKET_LIFETIME_MS = 900_000
+export const TICKET_LIFETIME_MS = 900_000
 const TICK_MS = 10
 
 function replay(ticket: RunTicket, run: RunTranscript, now: number): VerifiedScore | null {

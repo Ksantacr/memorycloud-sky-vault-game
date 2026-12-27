@@ -1,5 +1,5 @@
 import type { Sql } from 'postgres'
-import { verifyRun } from './verifyRun.js'
+import { TICKET_LIFETIME_MS, verifyRun } from './verifyRun.js'
 
 function reply(status: number, body: unknown = null) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -7,8 +7,15 @@ function reply(status: number, body: unknown = null) {
 
 async function issue(sql: Sql) {
   const seed = crypto.getRandomValues(new Int32Array(1))[0]
-  await sql`delete from ranked_runs where id is null and issued_at < now() - interval '15 minutes'`
-  const [ticket] = await sql`insert into ranked_runs (seed) values (${seed}) returning token, seed`
+  const [ticket] = await sql`
+    with expired as (
+      select token from ranked_runs
+      where id is null and issued_at < now() - ${TICKET_LIFETIME_MS} * interval '1 millisecond'
+      order by issued_at limit 32 for update skip locked
+    ), cleanup as (
+      delete from ranked_runs using expired where ranked_runs.token = expired.token
+    )
+    insert into ranked_runs (seed) values (${seed}) returning token, seed`
   return reply(201, ticket)
 }
 
@@ -69,23 +76,42 @@ async function submit(sql: Sql, request: Request) {
   return reply(201, { id: saved.id, ...score })
 }
 
-export function createApi(sql: Sql) {
+function errorCategory(error: unknown) {
+  if (!(error instanceof Error) || !('code' in error)) return 'unexpected'
+  if (error.code === '42P01') return 'missing-table'
+  if (typeof error.code !== 'string') return 'unexpected'
+  if (/^(08|ECONN|ETIMEDOUT|CONNECTION_|CONNECT_TIMEOUT|ENOTFOUND)/.test(error.code)) return 'connection'
+  return 'database'
+}
+
+function clientQuota() {
+  const counts = new Map<string, number>()
   let resetAt = 0
-  let count = 0
-  return async (request: Request): Promise<Response> => {
+  return (client: string) => {
     const now = Date.now()
     if (now >= resetAt) {
       resetAt = now + 60_000
-      count = 0
+      counts.clear()
     }
-    if (++count > 120) return reply(429)
+    const count = counts.get(client) ?? 0
+    if (count >= 120 || (count === 0 && counts.size >= 4096)) return false
+    counts.set(client, count + 1)
+    return true
+  }
+}
+
+export function createApi(sql: Sql) {
+  const allow = clientQuota()
+  return async (request: Request, client = 'local'): Promise<Response> => {
+    if (!allow(client)) return reply(429)
     try {
       if (request.method === 'GET') return await top(sql)
       if (request.method === 'PUT') return await submit(sql, request)
       if (request.method === 'POST' && !request.body) return await issue(sql)
       if (request.method === 'POST') return reply(400)
       return reply(405)
-    } catch {
+    } catch (error) {
+      console.error('scores', request.method, errorCategory(error))
       return reply(503)
     }
   }
