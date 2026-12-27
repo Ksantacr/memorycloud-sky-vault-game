@@ -6,6 +6,10 @@ import { loadLogoCanvasTexture } from '../../infrastructure/assets/jetbrainsIcon
 
 const BODY_WIDTH = 0.78
 const BODY_HEIGHT = 0.42
+// Keep the dark floor above the shell and below the closed lid, even as the crate bobs.
+const SHELL_HEIGHT = BODY_HEIGHT - 0.009
+const FLOOR_HEIGHT = BODY_HEIGHT - 0.003
+const FLOOR_THICKNESS = 0.08
 const BODY_DEPTH = 0.78
 const LID_HEIGHT = 0.28
 const LID_WIDTH = 0.8
@@ -374,13 +378,13 @@ function buildSolidCrate(res: SharedResources): { solidGroup: THREE.Group; lidPi
   const solidGroup = new THREE.Group()
 
   const bodyMesh = new THREE.Mesh(res.bodyGeo, res.pearlMat)
-  bodyMesh.position.y = BODY_HEIGHT / 2
+  bodyMesh.position.y = SHELL_HEIGHT / 2
   bodyMesh.castShadow = true
   bodyMesh.receiveShadow = true
   solidGroup.add(bodyMesh)
 
   const innerRecess = new THREE.Mesh(res.innerRecessGeo, res.innerDarkMat)
-  innerRecess.position.y = BODY_HEIGHT - 0.04
+  innerRecess.position.y = FLOOR_HEIGHT - FLOOR_THICKNESS / 2
   solidGroup.add(innerRecess)
 
   const lowerSeam = new THREE.Mesh(res.seamBandGeo, res.seamMat)
@@ -843,14 +847,14 @@ function createSharedResources(): SharedResources {
   const scanFrameGeo = createScanFrameGeometry(0.45, 0.45)
 
   return {
-    bodyGeo: new RoundedBoxGeometry(BODY_WIDTH, BODY_HEIGHT, BODY_DEPTH, 3, CORNER_RADIUS),
+    bodyGeo: new RoundedBoxGeometry(BODY_WIDTH, SHELL_HEIGHT, BODY_DEPTH, 3, CORNER_RADIUS),
     lidGeo: new RoundedBoxGeometry(LID_WIDTH, LID_HEIGHT, LID_DEPTH, 3, CORNER_RADIUS),
     lowerCornerGeo: new RoundedBoxGeometry(0.14, 0.2, 0.14, 2, 0.025),
     upperCornerGeo: new RoundedBoxGeometry(0.14, 0.15, 0.14, 2, 0.025),
     seamBandGeo: new THREE.BoxGeometry(BODY_WIDTH + 0.026, 0.036, BODY_DEPTH + 0.026),
     claspFrameGeo: createCloudGeometry(0.19, 0.032),
     claspCloudGeo: createCloudGeometry(0.15, 0.024),
-    innerRecessGeo: new THREE.BoxGeometry(BODY_WIDTH - 0.12, 0.08, BODY_DEPTH - 0.12),
+    innerRecessGeo: new THREE.BoxGeometry(BODY_WIDTH - 0.12, FLOOR_THICKNESS, BODY_DEPTH - 0.12),
     hitGeo: new THREE.BoxGeometry(0.98, 0.96, 0.98),
     shadowGeo: new THREE.PlaneGeometry(1.18, 1.18),
     ringGeo: new THREE.RingGeometry(0.44, 0.54, 36),
