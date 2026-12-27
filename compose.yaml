@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: vault
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: vault
+    volumes:
+      - vault-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vault", "-d", "vault"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: postgres:17-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: local-only
+    volumes:
+      - ./server/migrate.sql:/schema/migrate.sql:ro
+      - ./server/runs.sql:/schema/runs.sql:ro
+    command: ["psql", "-X", "-h", "db", "-U", "vault", "-d", "vault", "-v", "ON_ERROR_STOP=1", "-1", "-f", "/schema/migrate.sql"]
+
+  web:
+    image: node:24-bookworm-slim
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    working_dir: /app
+    ports:
+      - "127.0.0.1:5173:5173"
+    environment:
+      DATABASE_URL: postgres://vault:local-only@db:5432/vault
+    volumes:
+      - ./package.json:/app/package.json:ro
+      - ./package-lock.json:/app/package-lock.json:ro
+      - ./compose.vite.mjs:/app/compose.vite.mjs:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - ./index.html:/app/index.html:ro
+      - ./src:/app/src:ro
+      - ./public:/app/public:ro
+      - ./api:/app/api:ro
+      - ./server:/app/server:ro
+      - npm-cache:/root/.npm
+    command: ["sh", "-ec", "npm ci --no-audit --no-fund && exec node_modules/.bin/vite --config compose.vite.mjs --host 0.0.0.0 --strictPort"]
+
+volumes:
+  vault-data:
+  npm-cache:

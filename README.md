@@ -93,6 +93,27 @@ Every active collectible in `src/domain/catalog/JetBrainsCatalog.ts` can be resc
 
 ---
 
+## Local leaderboard development
+
+With Docker Compose v2 or newer and port 5173 free, run from the repository root:
+
+```sh
+docker compose up
+```
+
+Wait for Vite's ready message, then open http://127.0.0.1:5173. The first start pulls images and installs locked dependencies in the web container. No host Node.js, Neon account or environment file is required. The game still plays offline; this stack exposes the API without enabling browser submissions.
+
+In another terminal, check the API:
+
+```sh
+curl -i http://127.0.0.1:5173/api/scores
+curl -i -X POST http://127.0.0.1:5173/api/scores
+```
+
+Expect 200 and a JSON array (empty on a fresh database), then 201 with a private ticket and seed. See [the API contract](server/README.md) for submission details.
+
+PostgreSQL stays inside Compose. The migration service applies [runs.sql](server/runs.sql) once in a transaction and exits with code 0 before Vite starts. If startup fails, check `docker compose logs db migrate web`. Stop with `docker compose down`; the database and npm cache persist in named volumes. Run `docker compose up` again to restart. The fixed credentials are for this local stack only.
+
 ## Offline Booth Setup
 
 The title screen plays `title.mp3`, the game uses `gameplay.mp3`, and the spectator board loops `victory.mp3`. Switching between the title and board in one tab crossfades preloaded tracks and preserves mute. If autoplay is blocked, select **Enable Sound** or press `M`. On a second monitor, mute one window to avoid hearing both tracks.
