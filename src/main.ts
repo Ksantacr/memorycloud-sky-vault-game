@@ -1,4 +1,5 @@
 import { SoundButton } from './presentation/ui/SoundButton'
+import { OnlineRun, scoresEndpoint } from './infrastructure/OnlineRun'
 import { CommunityVault } from './application/CommunityVault'
 import { COMMUNITY_KEY, LocalCommunityVault } from './infrastructure/storage/LocalCommunityVault'
 import { MemoryCloudSession, createSeededRandom } from './application/MemoryCloudSession'
@@ -132,8 +133,17 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
 
   const repository = new LocalLeaderboardRepository()
   const broadcast = new BroadcastChannelSync()
+  const endpoint = scoresEndpoint(import.meta.env.VITE_SCORES_URL)
+  const offlineRandom = createRandomSource(params)
+  let online: OnlineRun | undefined
+  let connecting = false
+  const connection = document.createElement('div')
+  connection.className = 'run-connection'
+  connection.setAttribute('role', 'status')
+  connection.hidden = true
+  let noticeTimer = 0
   const session = new MemoryCloudSession({
-    random: createRandomSource(params),
+    random: { next: () => (online?.random ?? offlineRandom).next() },
     leaderboardRepository: repository,
     broadcast,
   })
@@ -142,7 +152,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     onPickCrate: (crateId) => {
       audio.unlock()
       if (titleScreen.isPaused) return
-      session.pickCrate(crateId)
+      if (session.pickCrate(crateId) && online) online.record(crateId, session.getViewState().elapsedMs)
       syncAll()
     },
   })
@@ -161,27 +171,54 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     },
   })
 
-  const titleScreen = new TitleScreen({
-    onPlay: () => {
-      audio.unlock()
-      session.startRun()
-      syncAll()
-    },
-  })
+  const begin = async (ranked: boolean): Promise<void> => {
+    if (connecting) return
+    audio.unlock()
+    online = undefined
+    if (ranked && endpoint) {
+      connecting = true
+      uiRoot.inert = true
+      connection.textContent = 'Connecting…'
+      connection.hidden = false
+      online = await OnlineRun.open(endpoint)
+      if (disposed) return
+      connecting = false
+      uiRoot.inert = false
+      connection.textContent = online ? 'Online run' : 'Offline · Scores stay on this device'
+      noticeTimer = window.setTimeout(() => { connection.hidden = true }, 2500)
+      lastTimestamp = performance.now()
+    }
+    endScreen.setSaveNotice('Saved to Booth Top 10!')
+    session.startRun()
+    syncAll()
+  }
+
+  const titleScreen = new TitleScreen({ onPlay: begin, onlineAvailable: Boolean(endpoint) })
+
+  const playAgain = (): void => {
+    if (!online) return void begin(false)
+    session.resetToTitle()
+    syncAll()
+    titleScreen.openIntro()
+  }
 
   const endScreen = new VaultEndScreen({
     onHome: () => {
       session.resetToTitle()
       syncAll()
     },
-    onPlayAgain: () => {
-      audio.unlock()
-      session.startRun()
-      syncAll()
-    },
+    onPlayAgain: playAgain,
     onSaveInitials: (initials) => {
       audio.unlock()
-      session.saveLeaderboardEntry(initials)
+      const entry = session.saveLeaderboardEntry(initials)
+      const run = online
+      if (entry && run) {
+        endScreen.setSaveNotice('Saved to Booth · Verifying…')
+        void run.submit(entry).then(verified => {
+          if (run !== online || disposed) return
+          endScreen.setSaveNotice(verified ? 'Verified · Saved online and to Booth' : 'Saved to Booth · Online save unconfirmed')
+        })
+      }
       syncAll()
     },
     onPauseReset: (paused) => {
@@ -191,6 +228,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
   })
 
   uiRoot.append(hud.element, titleScreen.element, endScreen.element, titleScreen.tutorialBackdrop)
+  root.append(connection)
 
   const syncAll = (): void => {
     const state = session.getViewState()
@@ -218,6 +256,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
   }
   refreshCommunity()
   const unsubscribe = session.subscribe((event) => {
+    if (event.type === 'reset-to-title') online = undefined
     if (community.accept(event)) {
       communityStore.save(community.progress().total)
       refreshCommunity()
@@ -268,6 +307,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
   document.addEventListener('visibilitychange', handleVisibilityChange)
 
   const handleKeyDown = (event: KeyboardEvent): void => {
+    if (connecting) return
     const target = event.target as HTMLElement | null
     const isTyping =
       target !== null && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
@@ -299,9 +339,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
       }
       if ((state.phase === 'victory' || state.phase === 'gameover') && !isTyping) {
         event.preventDefault()
-        audio.unlock()
-        session.startRun()
-        syncAll()
+        playAgain()
       }
     }
   }
@@ -324,7 +362,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
       ? {
           advanceMs: (ms: number) => {
             if (titleScreen.isPaused) return
-            session.advanceDeterministic(ms)
+            session.advanceDeterministic(online ? online.ticks(ms) : ms)
             syncAll()
             scene.render(Math.min(ms / 1000, 0.05))
           },
@@ -347,7 +385,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     lastTimestamp = now
 
     if (!titleScreen.isPaused) {
-      session.step(rawDtMs)
+      session.step(online ? online.ticks(rawDtMs) : rawDtMs)
       syncAll()
       scene.render(rawDtMs / 1000)
     }
@@ -358,6 +396,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
 
   return () => {
     disposed = true
+    window.clearTimeout(noticeTimer)
     window.cancelAnimationFrame(rafId)
     window.removeEventListener('keydown', handleKeyDown)
     window.removeEventListener('resize', handleResize)

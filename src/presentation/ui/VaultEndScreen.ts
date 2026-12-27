@@ -164,12 +164,17 @@ export class VaultEndScreen {
 
     this.savedNoticeEl = createElement('div', 'save-score-done is-hidden', 'Saved to Booth Top 10!')
     this.savedNoticeEl.setAttribute('data-testid', 'saved-notice')
+    this.savedNoticeEl.setAttribute('role', 'status')
 
     this.lbListEl = createElement('ol', 'lb-list')
     lbCard.append(this.saveForm, this.savedNoticeEl, this.community.element, this.lbListEl)
 
     layout.append(this.vaultCard, lbCard)
     this.element.append(layout)
+  }
+
+  setSaveNotice(message: string): void {
+    this.savedNoticeEl.textContent = message
   }
 
   update(state: GameViewState): void {

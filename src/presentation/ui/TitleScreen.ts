@@ -4,7 +4,8 @@ import { JETBRAINS_BRAND_LOGO_URL, getJetBrainsLogoUrl } from '../../infrastruct
 import { createElement } from './format'
 
 export interface TitleScreenCallbacks {
-  readonly onPlay: () => void
+  readonly onlineAvailable?: boolean
+  readonly onPlay: (online: boolean) => void
 }
 
 interface TitleModal {
@@ -24,6 +25,8 @@ export class TitleScreen {
   private readonly credits: TitleModal
   private readonly intro: TitleModal
   private readonly startBtn: HTMLButtonElement
+  private readonly online = document.createElement('input')
+  private readonly onlineLabel = createElement('label', 'online-choice')
   private helpButton: HTMLButtonElement | null = null
   private activeModal: TitleModal | null = null
 
@@ -31,7 +34,7 @@ export class TitleScreen {
     if (this.activeModal !== this.intro) return
     if (this.isPaused) return this.closeModal()
     this.closeModal(false)
-    this.callbacks.onPlay()
+    this.callbacks.onPlay(this.online.checked)
   }
 
   get tutorialBackdrop(): HTMLElement {
@@ -45,11 +48,14 @@ export class TitleScreen {
   showTutorial(button: HTMLButtonElement): void {
     if (this.activeModal) return
     this.helpButton = button
+    this.onlineLabel.hidden = true
     this.startBtn.textContent = 'RESUME'
     this.openModal(this.intro, this.startBtn)
   }
 
   readonly openIntro = (): void => {
+    this.onlineLabel.hidden = false
+    this.online.checked = false
     this.openModal(this.intro, this.startBtn)
   }
 
@@ -130,6 +136,11 @@ export class TitleScreen {
     appendCredits(this.credits.card)
     this.intro = buildModal(this.playBtn, 'intro', 'Collect all 20 tools in record time!')
     this.startBtn = appendIntro(this.intro.card)
+    if (this.callbacks.onlineAvailable) {
+      this.online.type = 'checkbox'
+      this.onlineLabel.append(this.online, 'Online run · SAVE shares initials and replay')
+      this.startBtn.before(this.onlineLabel)
+    }
     this.startBtn.addEventListener('click', this.handleStart)
     for (const modal of [this.credits, this.intro]) {
       modal.closeBtn.addEventListener('click', this.handleClose)
@@ -187,7 +198,7 @@ export class TitleScreen {
 
   private trapFocus(event: KeyboardEvent, card: HTMLElement): void {
     const focusables = card.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+      'button:not(:disabled), a[href], label:not([hidden]) input, [tabindex]:not([tabindex="-1"])',
     )
     if (focusables.length === 0) {
       return

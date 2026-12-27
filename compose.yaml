@@ -35,6 +35,7 @@ services:
       - "127.0.0.1:5173:5173"
     environment:
       DATABASE_URL: postgres://vault:local-only@db:5432/vault
+      VITE_SCORES_URL: /api/scores
     volumes:
       - ./package.json:/app/package.json:ro
       - ./package-lock.json:/app/package-lock.json:ro

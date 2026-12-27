@@ -870,6 +870,36 @@ button {
   border-color: var(--mc-blue);
 }
 
+.online-choice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.online-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: #1473db;
+}
+
+.run-connection:not([hidden]) {
+  position: fixed;
+  z-index: 1000;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: #092c54;
+  color: white;
+  padding: 8px 16px;
+  border-radius: 16px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
 .intro-modal {
   width: min(500px, 100%);
   padding: clamp(18px, 4vw, 28px);

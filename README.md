@@ -101,7 +101,13 @@ With Docker Compose v2 or newer and port 5173 free, run from the repository root
 docker compose up
 ```
 
-Wait for Vite's ready message, then open http://127.0.0.1:5173. The first start pulls images and installs locked dependencies in the web container. No host Node.js, Neon account or environment file is required. The game still plays offline; this stack exposes the API without enabling browser submissions.
+Wait for Vite's ready message, then open http://127.0.0.1:5173. The first start pulls images and installs locked dependencies in the web container. No host Node.js, Neon account or environment file is required.
+
+Choose PLAY and check **Online run** before START to request a server seed. SAVE at the end submits initials, accepted picks and elapsed time for verification. The booth leaderboard and spectator board remain local. If the ticket request fails, play continues offline. A failed submission does not undo the booth save. Online replay asks for consent again.
+
+Compose sets `VITE_SCORES_URL=/api/scores`. For a hosted build, set this variable to a same-origin path before building. Leave it unset for offline-only builds. No scores API requests are made without opting in.
+
+With the local stack running, developers with Playwright installed can run `npx playwright test -c tests/online/playwright.config.ts`. This writes a test score to local PostgreSQL.
 
 In another terminal, check the API:
 
