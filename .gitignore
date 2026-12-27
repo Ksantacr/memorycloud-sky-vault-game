@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-subpath/
+external/
+.agents/
+.atl/
+.claude/
+.codex/
+.cursor/
+test-results/
+playwright-report/
+.idea/workspace.xml
+.idea/indexLayout.xml
+*.local

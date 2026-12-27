@@ -1,0 +1,165 @@
+# MemoryCloud: Sky Vault
+
+> **Category 3: Event Mini Game — Cloud9 x JetBrains: Sky's The Limit Hackathon 2026**
+
+**"A storm glitch locked all 20 JetBrains tools in Cloud9's Sky Vault. Track the crates. Dodge the Bugs. Restore 100%."**
+
+**MemoryCloud: Sky Vault** is a fast, sunlit 3D arcade memory mini-game built for live Cloud9 & JetBrains event booths and instant browser play. Players memorize drifting 3D vault crates, track choreographed slow-to-fast trajectories, dodge red Glitch Bugs, trigger holographic X-Ray Scans, and rescue all **20 non-respawning JetBrains tools** in under 3 minutes.
+
+- **Live Demo:** `[YOUR-LIVE-DEMO-URL]`
+- **Demo Video:** `[YOUR-YOUTUBE-URL]`
+- **Repository:** `[YOUR-PUBLIC-REPO-URL]`
+- **AI Workflow Case Study (Bonus Prize):** [AI_SHOWCASE.md](AI_SHOWCASE.md)
+
+---
+
+## Gameplay Overview
+
+1. **Memorize (`Reveal`):** Each wave opens a ring of 3D Sky Vault crates showing JetBrains tool capsules, Gold Coins, Clock/Heart pickups, and red Glitch Bugs.
+2. **Lock & Track (`Wrap` → `Drift`):** Crates snap shut and glide across a sunlit sky arena along choreographed trajectories (`GentleCross` → `FigureEight` → `DualRingWeave` → `ProSpiralShuffle`), shifting smoothly from a readable start into a high-tempo **Turbo Drift** finish.
+3. **Pick 3 (`Pick`):** Click or tap **3 crates** before the wave countdown runs out. Rescued JetBrains tools stay locked into your Vault (no duplicate spawns), shrinking the remaining pool until you hit **20/20 (100% Victory)**.
+4. **Survive & Escalate:**
+   - **Lives:** Start with **2 lives** (max **3** via Heart pickups when wounded). Picking a Glitch Bug costs 1 life and resets your flawless wave streak.
+   - **X-Ray Scanner (`Space`):** Every **3 Coins** charges an X-Ray Scan (up to 2 stored charges). Triggering it during `Drift` or `Pick` sweeps a holographic scan across the arena and reveals every closed crate for **1.5s**.
+   - **Overclock (`E`):** High-stakes booth comeback mechanic! When you have at least 2 lives during `Pick`, sacrifice **1 life** to trigger an instant **2.0s X-Ray Scan** and add **+3.0s** to the pick clock.
+   - **Escalation:** Waves scale from 5 crates (Waves 1–2) up to 8 crates (Waves 8+) with tighter reveal/pick windows and faster trajectories.
+5. **Booth Loop:** Runs finish on the frosted-glass **Sky Vault Collection** screen with 3-letter initials entry (`Booth Top 10`), a live `?view=board` spectator screen, and a **20-second idle auto-reset** (automatically paused while typing initials).
+
+---
+
+## The 20 JetBrains Collectibles
+
+Every active collectible in `src/domain/catalog/JetBrainsCatalog.ts` can be rescued once per run until the Sky Vault reaches 100%:
+
+### IDEs (10)
+| Tool | ID | Accent |
+| :--- | :--- | :--- |
+| IntelliJ IDEA | `intellij-idea` | `#fe315d` |
+| PyCharm | `pycharm` | `#21d789` |
+| WebStorm | `webstorm` | `#07c3f2` |
+| PhpStorm | `phpstorm` | `#b345f1` |
+| Rider | `rider` | `#dd1265` |
+| CLion | `clion` | `#22d88f` |
+| GoLand | `goland` | `#00aedd` |
+| RubyMine | `rubymine` | `#fe2857` |
+| RustRover | `rustrover` | `#f74c00` |
+| DataGrip | `datagrip` | `#48d1b5` |
+
+### AI Tools (3)
+| Tool | ID | Accent |
+| :--- | :--- | :--- |
+| JetBrains Air | `jetbrains-air` | `#38bdf8` |
+| Junie | `junie` | `#47e054` |
+| AI Assistant | `ai-assistant` | `#a855f7` |
+
+### Team Tools (4)
+| Tool | ID | Accent |
+| :--- | :--- | :--- |
+| TeamCity | `teamcity` | `#00d2ff` |
+| YouTrack | `youtrack` | `#0095ff` |
+| Qodana | `qodana` | `#ff318c` |
+| Datalore | `datalore` | `#3b82f6` |
+
+### Core & Languages (3)
+| Tool | ID | Accent |
+| :--- | :--- | :--- |
+| Kotlin | `kotlin` | `#7f52ff` |
+| Toolbox App | `toolbox-app` | `#ff7518` |
+| ReSharper | `resharper` | `#e92b7f` |
+
+---
+
+## Controls
+
+| Action | Mouse / Touch | Keyboard |
+| :--- | :--- | :--- |
+| Start Run / Play Again | Click / Tap **PLAY** or **PLAY AGAIN** | `Enter` |
+| Pick a Crate | Click / Tap crate in 3D arena | — |
+| Trigger X-Ray Scan | Click **X-RAY SCAN** pill | `Space` |
+| Trigger Overclock (`-1♥`, `+3s`, X-Ray) | Click **OVERCLOCK -1♥** pill | `E` |
+| Mute / Unmute Audio | Click speaker button | `M` |
+| Close Credits Modal | Click `×` or backdrop | `Escape` |
+
+---
+
+## Offline Booth Setup
+
+MemoryCloud: Sky Vault makes **zero external runtime network requests**—fonts, JetBrains SVG marks, procedural Web Audio SFX, and CC0 chiptune music are all bundled locally.
+
+```bash
+npm ci
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+- **Player Kiosk Screen:** Open `http://127.0.0.1:4173/` in Chrome/Edge (recommended fullscreen kiosk mode).
+- **Optional Spectator Leaderboard (`?view=board`):** Open `http://127.0.0.1:4173/?view=board` in a second window on the **same browser profile and origin**. Live run status and Top 10 saves sync automatically over `BroadcastChannel` (`memorycloud-booth-v1`) backed by `localStorage` (`memorycloud.top10.v1`).
+
+---
+
+## Verification Commands
+
+Run the full verification suite locally:
+
+```bash
+# Unit & domain/storage tests (Vitest)
+npm test
+
+# Typecheck + production bundle + NOTICES.txt generation
+npm run build
+
+# End-to-end offline booth suite (Playwright: root + /memorycloud/ subpath)
+npm run test:booth
+
+# Deterministic 3:2 (1500x1000) Devpost screenshot capture into docs/devpost-media/
+npm run capture:media
+```
+
+---
+
+## Static HTTPS Deployment
+
+The production bundle in `dist/` is 100% static and works on any HTTPS host (GitHub Pages, Netlify, Cloudflare Pages, Vercel, or local Nginx).
+
+- **Root deployment** (e.g., `https://example.com/`):
+  ```bash
+  npm run build
+  ```
+  Upload the entire contents of `dist/`, ensuring `dist/NOTICES.txt` and `dist/audio/` are included.
+
+- **Subpath deployment** (e.g., GitHub Pages at `https://user.github.io/memorycloud/`):
+  ```bash
+  npm run build -- --base=/memorycloud/
+  ```
+  Upload the entire contents of `dist/` (including `NOTICES.txt` and `audio/`). All audio fetches resolve against Vite's `import.meta.env.BASE_URL`.
+
+---
+
+## Architecture Overview
+
+MemoryCloud: Sky Vault enforces **Clean Architecture** with a strict inward dependency rule:
+
+```text
+src/
+├── domain/          # Pure TypeScript rules, Value Objects, Entities, Collections, Motion Strategies
+│                    # (Zero imports from Three.js, DOM, Web Audio, Vite, or localStorage)
+├── application/     # MemoryCloudSession state machine, Phase handlers, Air-9 Dialogue Director, Ports
+├── infrastructure/  # HybridAudioEngine (Web Audio + CC0 MP3s), LocalLeaderboardRepository,
+│                    # BroadcastChannelSync, @jetbrains/logos asset registry
+├── presentation/    # Three.js SkyVaultScene (ACES Filmic + Bloom + custom VFX) & Glassmorphism UI
+└── main.ts          # Composition root (?view=board spectator mode vs player kiosk mode)
+```
+
+- **JetBrains Tooling Used:** Developed in **JetBrains Rider** (workspace metadata in `.idea/`) and orchestrated with **JetBrains Air** across design locking, Clean Architecture scaffolding, parallel layer implementation, and automated browser QA.
+
+---
+
+## Credits & Legal Licenses
+
+- **Source Code:** Licensed under the [MIT License](LICENSE) (`Copyright (c) 2026 MemoryCloud Contributors`).
+- **Official JetBrains Product Marks:**
+  `Copyright © 2026 JetBrains s.r.o. JetBrains, the JetBrains logo, and all JetBrains product names and logos are trademarks of JetBrains s.r.o.` — [https://www.jetbrains.com](https://www.jetbrains.com).
+  All 20 product icons are sourced directly from the official `@jetbrains/logos` package (`v3.1.2`) and attributed in both the in-game **Credits & Licenses** modal and generated `dist/NOTICES.txt`.
+- **Music:** *"5 Chiptunes (Action)"* by **Juhani Junkala (SubspaceAudio)** — [CC0 1.0 Public Domain](https://opengameart.org/content/5-chiptunes-action) (`public/audio/LICENSE.txt`). Runtime SFX are synthesized procedurally via the Web Audio API.
+- **Typography:** Outfit & Space Grotesk via Fontsource (SIL Open Font License 1.1).
+- **3D & Tooling:** Three.js & Vite (MIT License).

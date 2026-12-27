@@ -1,0 +1,21 @@
+MemoryCloud: Sky Vault — Bundled Audio License
+==============================================
+
+Pack: "5 Chiptunes (Action)"
+Author: Juhani Junkala (SubspaceAudio)
+Source: https://opengameart.org/content/5-chiptunes-action
+License: CC0 1.0 Universal (Public Domain Dedication)
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+
+Files bundled in this directory:
+- title.mp3    (originally "title screen.mp3")
+- gameplay.mp3 (originally "level1.mp3")
+- victory.mp3  (originally "ending.mp3")
+
+To the extent possible under law, the author waived all copyright and related
+or neighboring rights to these audio files worldwide. No attribution is
+required by CC0, and attribution is provided here out of gratitude and for
+hackathon transparency.
+
+All runtime sound effects (SFX) in MemoryCloud: Sky Vault are synthesized
+procedurally in real time using the browser Web Audio API.

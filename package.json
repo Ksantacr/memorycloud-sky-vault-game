@@ -1,0 +1,29 @@
+{
+  "name": "memorycloud-sky-vault",
+  "license": "MIT",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run tests/domain tests/infrastructure",
+    "pretest:booth": "npm run build",
+    "test:booth": "playwright test tests/browser/booth.spec.ts",
+    "capture:media": "playwright test tests/browser/capture-media.spec.ts"
+  },
+  "dependencies": {
+    "@fontsource/outfit": "^5.2.5",
+    "@fontsource/space-grotesk": "^5.2.5",
+    "@jetbrains/logos": "3.1.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/three": "^0.188.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7",
+    "vitest": "^3.2.4"
+  }
+}
