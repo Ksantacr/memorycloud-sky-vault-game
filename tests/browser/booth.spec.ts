@@ -1,0 +1,541 @@
+import { expect, test, type Page } from '@playwright/test'
+
+interface TelemetryCrate {
+  readonly id: string
+  readonly content: {
+    readonly kind: 'collectible' | 'coin' | 'time' | 'life' | 'bug'
+    readonly toolId?: string
+  }
+  readonly isOpen: boolean
+  readonly isPicked: boolean
+}
+
+interface TelemetryState {
+  readonly phase: string
+  readonly endReason: string | null
+  readonly wave: number
+  readonly lives: number
+  readonly maxLives: number
+  readonly score: number
+  readonly phaseRemainingMs: number
+  readonly driftTempo: 'slow' | 'fast'
+  readonly driftProgress: number
+  readonly xRayCharges: number
+  readonly xRayRemainingMs: number
+  readonly canActivateXRay: boolean
+  readonly canOverclock: boolean
+  readonly rescuedToolIds: readonly string[]
+  readonly totalTools: number
+  readonly collectionPercent: number
+  readonly crates: readonly TelemetryCrate[]
+  readonly entrySavedForRun: boolean
+}
+
+interface CrateScreenPos {
+  readonly x: number
+  readonly y: number
+  readonly visible: boolean
+}
+
+interface ErrorTracker {
+  readonly pageErrors: string[]
+  readonly consoleErrors: string[]
+  readonly blockedRequests: string[]
+}
+
+test.describe.configure({ mode: 'serial' })
+
+async function setupOfflineAndErrorTracking(page: Page): Promise<ErrorTracker> {
+  const tracker: ErrorTracker = {
+    pageErrors: [],
+    consoleErrors: [],
+    blockedRequests: [],
+  }
+
+  page.on('pageerror', (error) => {
+    tracker.pageErrors.push(error.message)
+  })
+
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      tracker.consoleErrors.push(msg.text())
+    }
+  })
+
+  await page.route('**/*', (route) => {
+    const rawUrl = route.request().url()
+    let parsed: URL
+    try {
+      parsed = new URL(rawUrl)
+    } catch {
+      tracker.blockedRequests.push(rawUrl)
+      return route.abort()
+    }
+
+    if (
+      parsed.protocol === 'data:' ||
+      parsed.protocol === 'blob:' ||
+      parsed.hostname === '127.0.0.1'
+    ) {
+      return route.continue()
+    }
+
+    tracker.blockedRequests.push(rawUrl)
+    return route.abort()
+  })
+
+  return tracker
+}
+
+function assertCleanTracker(tracker: ErrorTracker): void {
+  expect(tracker.blockedRequests, 'External network requests must be zero').toEqual([])
+  expect(tracker.pageErrors, 'Page errors must be zero').toEqual([])
+  expect(tracker.consoleErrors, 'Console errors must be zero').toEqual([])
+}
+
+async function waitFrames(page: Page, count = 1): Promise<void> {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let left = n
+        const step = (): void => {
+          left -= 1
+          if (left <= 0) {
+            resolve()
+            return
+          }
+          requestAnimationFrame(step)
+        }
+        requestAnimationFrame(step)
+      }),
+    count,
+  )
+}
+
+async function getState(page: Page): Promise<TelemetryState> {
+  return page.evaluate(() => {
+    const telemetry = (window as unknown as { __memoryCloudTelemetry?: { getState: () => TelemetryState } })
+      .__memoryCloudTelemetry
+    if (!telemetry) {
+      throw new Error('Telemetry is not mounted')
+    }
+    return telemetry.getState()
+  })
+}
+
+async function advanceMs(page: Page, ms: number): Promise<TelemetryState> {
+  return page.evaluate((delta) => {
+    const telemetry = (
+      window as unknown as {
+        __memoryCloudTelemetry?: {
+          advanceMs?: (d: number) => void
+          getState: () => TelemetryState
+        }
+      }
+    ).__memoryCloudTelemetry
+    if (!telemetry?.advanceMs) {
+      throw new Error('Deterministic test clock is not enabled')
+    }
+    telemetry.advanceMs(delta)
+    return telemetry.getState()
+  }, ms)
+}
+
+async function advanceUntilPhase(page: Page, targetPhase: string, maxSteps = 20): Promise<TelemetryState> {
+  let state = await getState(page)
+  for (let i = 0; i < maxSteps && state.phase !== targetPhase; i += 1) {
+    const step = state.phaseRemainingMs > 0 ? state.phaseRemainingMs + 25 : 100
+    state = await advanceMs(page, step)
+  }
+  expect(state.phase).toBe(targetPhase)
+  return state
+}
+
+async function getCrateScreenPos(page: Page, crateId: string): Promise<CrateScreenPos | null> {
+  return page.evaluate((id) => {
+    const telemetry = (
+      window as unknown as {
+        __memoryCloudTelemetry?: {
+          getCrateScreenPosition: (cid: string) => CrateScreenPos | null
+        }
+      }
+    ).__memoryCloudTelemetry
+    return telemetry ? telemetry.getCrateScreenPosition(id) : null
+  }, crateId)
+}
+
+async function clickCrateOnCanvas(page: Page, crateId: string): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) {
+      await waitFrames(page, 1)
+    }
+    const pos = await getCrateScreenPos(page, crateId)
+    expect(pos, `Screen position missing for crate ${crateId}`).not.toBeNull()
+    expect(pos!.visible, `Crate ${crateId} not visible on screen`).toBe(true)
+
+    await page.mouse.click(pos!.x, pos!.y)
+    const after = await getState(page)
+    const target = after.crates.find((c) => c.id === crateId)
+    if (target === undefined || target.isPicked || after.phase !== 'pick') {
+      return
+    }
+  }
+  throw new Error(`Failed to pick crate ${crateId} via canvas mouse click`)
+}
+
+function prioritizeSafeCrates(crates: readonly TelemetryCrate[]): TelemetryCrate[] {
+  const priority: Record<string, number> = {
+    collectible: 0,
+    coin: 1,
+    life: 2,
+    time: 3,
+    bug: 99,
+  }
+  return [...crates]
+    .filter((crate) => !crate.isPicked && crate.content.kind !== 'bug')
+    .sort((a, b) => (priority[a.content.kind] ?? 50) - (priority[b.content.kind] ?? 50))
+}
+
+test.describe('MemoryCloud Booth Verification', () => {
+  test('Root and subpath smoke + credits modal offline check', async ({ page }) => {
+    test.setTimeout(60_000)
+    const tracker = await setupOfflineAndErrorTracking(page)
+
+    for (const url of ['http://127.0.0.1:4180/?seed=42', 'http://127.0.0.1:4181/memorycloud/?seed=42']) {
+      await page.goto(url)
+      const playBtn = page.getByTestId('btn-play')
+      await expect(playBtn).toBeVisible()
+
+      const canvasBox = await page.locator('canvas').boundingBox()
+      expect(canvasBox).not.toBeNull()
+      expect(canvasBox!.width).toBeGreaterThan(0)
+      expect(canvasBox!.height).toBeGreaterThan(0)
+
+      await page.getByTestId('btn-credits').click()
+      const modal = page.getByTestId('credits-modal')
+      await expect(modal).toBeVisible()
+      const jbLink = modal.locator('a[href="https://www.jetbrains.com"]')
+      await expect(jbLink).toBeVisible()
+      await expect(jbLink.locator('img')).toBeVisible()
+
+      await page.getByTestId('btn-close-credits').click()
+      await expect(modal).toBeHidden()
+    }
+
+    assertCleanTracker(tracker)
+  })
+
+  test('Full playable loop with raycast picks, X-Ray Scan, and Overclock', async ({ page }) => {
+    test.setTimeout(90_000)
+    const tracker = await setupOfflineAndErrorTracking(page)
+    await page.goto('http://127.0.0.1:4180/?seed=42&testClock=1')
+    await expect(page.getByTestId('btn-play')).toBeVisible()
+
+    await page.getByTestId('btn-play').click()
+    let state = await getState(page)
+    expect(state.phase).toBe('reveal')
+
+    // Verify phase progression reveal -> wrap -> drift -> pick
+    state = await advanceUntilPhase(page, 'wrap')
+    expect(state.phase).toBe('wrap')
+    state = await advanceUntilPhase(page, 'drift')
+    expect(state.phase).toBe('drift')
+    state = await advanceUntilPhase(page, 'pick')
+    expect(state.phase).toBe('pick')
+
+    // Collect coins across waves 1..3 so X-Ray Scan becomes ready by wave 4
+    for (let wave = 1; wave <= 3; wave += 1) {
+      if (wave > 1) {
+        state = await advanceUntilPhase(page, 'pick')
+      }
+      const coinFirst = [...state.crates]
+        .filter((c) => c.content.kind !== 'bug')
+        .sort((a, b) => (a.content.kind === 'coin' ? -1 : b.content.kind === 'coin' ? 1 : 0))
+        .slice(0, 3)
+
+      for (const crate of coinFirst) {
+        await clickCrateOnCanvas(page, crate.id)
+      }
+
+      state = await getState(page)
+      expect(state.phase).toBe('wave-clear')
+      state = await advanceUntilPhase(page, 'reveal')
+      expect(state.wave).toBe(wave + 1)
+    }
+
+    // Wave 4: activate X-Ray Scan via btn-xray, then test Overclock
+    state = await advanceUntilPhase(page, 'pick')
+    expect(state.canActivateXRay).toBe(true)
+    const xRayBtn = page.getByTestId('btn-xray')
+    await expect(xRayBtn).toBeEnabled()
+    await xRayBtn.click()
+
+    state = await getState(page)
+    expect(state.xRayRemainingMs).toBeGreaterThan(0)
+    expect(state.xRayCharges).toBe(0)
+
+    // Let X-Ray Scan expire cleanly before testing Overclock
+    state = await advanceMs(page, 1650)
+    expect(state.xRayRemainingMs).toBe(0)
+
+    const overclockBtn = page.getByTestId('btn-overclock')
+    await expect(overclockBtn).toBeEnabled()
+    const livesBefore = state.lives
+    const t0 = Date.now()
+    const remainingBefore = (await getState(page)).phaseRemainingMs
+    await overclockBtn.click()
+    const wallElapsed = Date.now() - t0
+
+    state = await getState(page)
+    expect(state.lives).toBe(livesBefore - 1)
+    expect(state.lives).toBe(1)
+    expect(state.phaseRemainingMs).toBeGreaterThan(remainingBefore)
+    expect(state.phaseRemainingMs).toBeGreaterThanOrEqual(remainingBefore + 3000 - wallElapsed - 150)
+    expect(state.xRayRemainingMs).toBeGreaterThan(0)
+    await expect(overclockBtn).toBeDisabled()
+
+    assertCleanTracker(tracker)
+  })
+
+  test('Failure routes: timer expiry and bug depletion', async ({ page }) => {
+    test.setTimeout(90_000)
+    const tracker = await setupOfflineAndErrorTracking(page)
+
+    // Route 1: Timer expiry -> gameover ('time-expired') with 20 SVG tiles
+    await page.goto('http://127.0.0.1:4180/?seed=11&testClock=1')
+    await page.getByTestId('btn-play').click()
+    let state = await advanceUntilPhase(page, 'pick')
+    state = await advanceMs(page, state.phaseRemainingMs + 250)
+
+    expect(state.phase).toBe('gameover')
+    expect(state.endReason).toBe('time-expired')
+    const vaultImgs = page.locator('[data-testid="vault-grid"] img')
+    await expect(vaultImgs).toHaveCount(20)
+
+    // Route 2: Bug depletion -> gameover ('lives-depleted')
+    await page.getByTestId('btn-play-again').click()
+    state = await advanceUntilPhase(page, 'pick')
+
+    for (let guard = 0; guard < 6 && state.phase !== 'gameover'; guard += 1) {
+      if (state.phase !== 'pick') {
+        state = await advanceUntilPhase(page, 'pick')
+      }
+      const bugCrate = state.crates.find((c) => !c.isPicked && c.content.kind === 'bug')
+      if (bugCrate) {
+        await clickCrateOnCanvas(page, bugCrate.id)
+        state = await getState(page)
+        if (state.phase === 'gameover') {
+          break
+        }
+      }
+      const fillers = prioritizeSafeCrates(state.crates)
+      while (state.phase === 'pick' && fillers.length > 0) {
+        const nextSafe = fillers.shift()!
+        await clickCrateOnCanvas(page, nextSafe.id)
+        state = await getState(page)
+      }
+    }
+
+    expect(state.lives).toBe(0)
+    expect(state.phase).toBe('gameover')
+    expect(state.endReason).toBe('lives-depleted')
+
+    assertCleanTracker(tracker)
+  })
+
+  test('Deterministic 100% Victory (20/20) + Live Spectator Board BroadcastChannel sync', async ({
+    context,
+  }) => {
+    test.setTimeout(90_000)
+    const gamePage = await context.newPage()
+    const boardPage = await context.newPage()
+    const gameTracker = await setupOfflineAndErrorTracking(gamePage)
+    const boardTracker = await setupOfflineAndErrorTracking(boardPage)
+
+    await boardPage.goto('http://127.0.0.1:4180/?view=board')
+    await expect(boardPage.getByTestId('spectator-board')).toBeVisible()
+
+    await gamePage.goto('http://127.0.0.1:4180/?seed=7&testClock=1')
+    await gamePage.getByTestId('btn-play').click()
+
+    let state = await getState(gamePage)
+    for (let waveGuard = 0; waveGuard < 14 && state.phase !== 'victory'; waveGuard += 1) {
+      state = await advanceUntilPhase(gamePage, 'pick')
+      const picks = prioritizeSafeCrates(state.crates).slice(0, 3)
+      for (const crate of picks) {
+        await clickCrateOnCanvas(gamePage, crate.id)
+      }
+      state = await getState(gamePage)
+      if (state.phase === 'wave-clear') {
+        state = await advanceMs(gamePage, 1250)
+      }
+    }
+
+    expect(state.phase).toBe('victory')
+    expect(state.rescuedToolIds.length).toBe(20)
+    expect(state.collectionPercent).toBe(100)
+
+    await expect(gamePage.getByTestId('end-collection')).toContainText('20/20')
+    await expect(gamePage.getByTestId('end-collection')).toContainText('100%')
+    await expect(gamePage.getByTestId('end-time')).toBeVisible()
+
+    await gamePage.getByTestId('input-initials').fill('C9X')
+    await gamePage.getByTestId('btn-save-score').click()
+    await expect(gamePage.getByTestId('saved-notice')).toBeVisible()
+
+    // Spectator Board receives BroadcastChannel leaderboard-updated live
+    const boardTable = boardPage.getByTestId('board-table')
+    await expect(boardTable).toContainText('C9X')
+    await expect(boardTable).toContainText('100%')
+
+    assertCleanTracker(gameTracker)
+    assertCleanTracker(boardTracker)
+  })
+
+  test('Mute toggle and blocked localStorage resilience', async ({ page }) => {
+    test.setTimeout(60_000)
+    const tracker = await setupOfflineAndErrorTracking(page)
+
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        value: {
+          getItem: () => {
+            throw new DOMException('Blocked by booth policy', 'SecurityError')
+          },
+          setItem: () => {
+            throw new DOMException('Blocked by booth policy', 'SecurityError')
+          },
+          removeItem: () => {
+            throw new DOMException('Blocked by booth policy', 'SecurityError')
+          },
+          clear: () => {
+            throw new DOMException('Blocked by booth policy', 'SecurityError')
+          },
+        },
+      })
+    })
+
+    await page.goto('http://127.0.0.1:4180/?seed=42&testClock=1')
+    await page.getByTestId('btn-play').click()
+
+    const muteBtn = page.getByTestId('btn-mute')
+    await expect(muteBtn).toBeVisible()
+
+    await muteBtn.click()
+    let muted = await page.evaluate(() => {
+      const t = (window as unknown as { __memoryCloudTelemetry: { getAudioDiagnostics: () => { muted: boolean } } })
+        .__memoryCloudTelemetry
+      return t.getAudioDiagnostics().muted
+    })
+    expect(muted).toBe(true)
+
+    await muteBtn.click()
+    muted = await page.evaluate(() => {
+      const t = (window as unknown as { __memoryCloudTelemetry: { getAudioDiagnostics: () => { muted: boolean } } })
+        .__memoryCloudTelemetry
+      return t.getAudioDiagnostics().muted
+    })
+    expect(muted).toBe(false)
+
+    // Fast-forward to Game Over and save initials with blocked localStorage
+    const pickState = await advanceUntilPhase(page, 'pick')
+    await advanceMs(page, pickState.phaseRemainingMs + 250)
+    await expect(page.getByTestId('end-screen')).toBeVisible()
+
+    await page.getByTestId('input-initials').fill('SEC')
+    await page.getByTestId('btn-save-score').click()
+    await expect(page.getByTestId('saved-notice')).toBeVisible()
+    await expect(page.getByTestId('end-leaderboard')).toContainText('SEC')
+
+    assertCleanTracker(tracker)
+  })
+})
+
+test.describe('MemoryCloud Booth Stress', () => {
+  test.use({
+    reducedMotion: 'reduce',
+    viewport: { width: 960, height: 640 },
+  })
+
+  test('100-session accelerated booth repeat stress test', async ({ page }) => {
+    test.setTimeout(300_000)
+    const tracker = await setupOfflineAndErrorTracking(page)
+
+    await page.goto('http://127.0.0.1:4180/?seed=100&testClock=1')
+    await expect(page.getByTestId('btn-play')).toBeVisible()
+    await waitFrames(page, 2)
+
+    const baseline = await page.evaluate(() => {
+      const t = (
+        window as unknown as {
+          __memoryCloudTelemetry: {
+            getSceneNodeCount: () => number
+            getButtonCount: () => number
+          }
+        }
+      ).__memoryCloudTelemetry
+      return {
+        nodes: t.getSceneNodeCount(),
+        buttons: t.getButtonCount(),
+      }
+    })
+
+    for (let sessionIndex = 0; sessionIndex < 100; sessionIndex += 1) {
+      const usePlayAgainReset = sessionIndex % 2 === 0
+
+      if (usePlayAgainReset) {
+        await page.getByTestId('btn-play').click({ force: true })
+      }
+
+      // Fast-forward reveal + wrap + drift + pick into gameover
+      await page.evaluate(() => {
+        const t = (
+          window as unknown as {
+            __memoryCloudTelemetry: {
+              advanceMs: (ms: number) => void
+              getState: () => TelemetryState
+            }
+          }
+        ).__memoryCloudTelemetry
+        t.advanceMs(15_500)
+        const s = t.getState()
+        if (s.phase !== 'gameover') {
+          throw new Error(`Expected gameover after fast-forward, got ${s.phase}`)
+        }
+      })
+
+      if (usePlayAgainReset) {
+        await page.getByTestId('btn-play-again').click({ force: true })
+      } else {
+        await advanceMs(page, 20_500)
+      }
+
+      const postReset = await page.evaluate((expectTitle) => {
+        const t = (
+          window as unknown as {
+            __memoryCloudTelemetry: {
+              getState: () => TelemetryState
+              getSceneNodeCount: () => number
+              getButtonCount: () => number
+            }
+          }
+        ).__memoryCloudTelemetry
+        const st = t.getState()
+        const expectedPhase = expectTitle ? 'title' : 'reveal'
+        if (st.phase !== expectedPhase) {
+          throw new Error(`Expected ${expectedPhase} after reset, got ${st.phase}`)
+        }
+        return {
+          nodes: t.getSceneNodeCount(),
+          buttons: t.getButtonCount(),
+        }
+      }, !usePlayAgainReset)
+
+      expect(postReset.nodes).toBeLessThanOrEqual(baseline.nodes + 2)
+      expect(postReset.buttons).toBe(baseline.buttons)
+    }
+
+    assertCleanTracker(tracker)
+  })
+})
