@@ -30,9 +30,9 @@ For the final build, we paired **JetBrains Rider** (our primary IDE workspace in
 Instead of prompting *"make me a memory game,"* we ran a structured 4-round `/grill-me` specification interview inside **JetBrains Air** to lock every gameplay invariant before scaffolding:
 
 1. **Core Loop & Booth Hook:** Locked the 2-second booth pitch, untimed pre-game briefing modal (`TitleScreen.ts`), 3-picks-per-wave loop, and non-respawning 20-item Vault progression so full runs finish in under 3 minutes.
-2. **Risk-Reward Tuning:** Three lives per run, no refills, and **3 Coins = 1 X-Ray Scan** (Space).
+2. **Risk-Reward Tuning:** Three lives per run, no refills, and **3 Coins = 1 X-Ray Scan** (Space). The same red insect marks danger in the guide and in revealed crates. Players can pause with **Tutorial** and resume without losing time.
 3. **Catalog & Brand Hygiene:** Fixed the exact 20-tool catalog in `src/domain/catalog/JetBrainsCatalog.ts` using official SVGs from `@jetbrains/logos`, complete with JetBrains trademark attribution and build-time `NOTICES.txt` generation.
-4. **Offline Kiosk Resilience:** Required zero external runtime network requests, a 20-second idle auto-reset (automatically paused while typing initials), and dual-monitor `?view=board` synchronization via `BroadcastChannel` + `localStorage`.
+4. **Offline Kiosk Resilience:** Required zero external runtime network requests, an immediate **Back to start** action, a 20-second idle auto-reset (automatically paused while typing initials), and dual-monitor `?view=board` synchronization via `BroadcastChannel` + `localStorage`.
 
 ### Phase 2: Pre-Code Visual Validation
 To avoid repeating the flat presentation of our earlier prototypes, we validated visual targets inside our workflow before creating `src/`:
@@ -82,7 +82,7 @@ Where JetBrains Rider and JetBrains Air truly proved their worth was **post-alph
 
 1. **Eliminating Coplanar Z-Fighting Flicker (`CrateMeshFactory.ts`):** Mobile testing exposed bright striped flicker beneath revealed collectibles (`11/32` seeded frames). Root-cause inspection showed the crate's solid body and dark interior insert both terminated at `Y = 0.42`. Staggering the shell, interior floor, and lid geometry reduced bright-frame regressions from `11/32` to `0/32`.
 2. **Frame-Rate-Independent Crate Crossings (`DriftPath.ts` + `SeparationSolver.ts`):** Stateless per-frame pair projection caused sudden `~1.04`-unit lateral jumps within `10ms` when two crates crossed paths, and front hitboxes could obscure rear crates in 8-crate waves. Precomputing phase-ordered `400`-step `DriftPath` formations with bounded catch-up and smooth pick-phase spacing (`1.65` separation over the final `10%` of drift) made crossings silky-smooth at every refresh rate and kept Wave 8 picks unobstructed.
-3. **Audio Mix & Cue Deduplication (`HybridAudioEngine.ts`):** Speed-ramping background music at `1.13x` shifted chiptune pitch unnaturally, while pressing **Overclock (`E`)** fired both the Overclock cue and the X-Ray cue simultaneously. We locked music playback to native pitch (`1.0x`), softened peak SFX envelopes, and deduplicated the Overclock/X-Ray trigger.
+3. **Menu audio and navigation:** Reloading the page discarded the decoded tracks. Same-tab navigation now keeps one `HybridAudioEngine` alive, so it can crossfade between the title and victory tracks without losing the mute setting. The HUD and spectator board use the same `SoundButton`.
 4. **Untimed Pre-Game Briefing & Mobile HUD Fit (`TitleScreen.ts`, `styles.css`):** So first-time booth visitors never lose wave seconds while reading instructions, we gated timed simulation behind an accessible mission-briefing dialog (`PLAY` / `Enter`) and reflowed HUD action pills cleanly for narrow `360x674` mobile screens.
 
 ### Phase 6: Automated Offline Booth QA & Deterministic 3:2 Media Pipeline

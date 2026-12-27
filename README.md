@@ -13,13 +13,16 @@
 
 ## Gameplay Overview
 
+Select **PLAY** to open the tutorial, then **START** to begin. During a run, **Tutorial** opens the same guide and pauses the timer and crate movement. Choose **RESUME** or press `Escape` to continue.
+
 1. **Memorize (`Reveal`):** Each wave opens a ring of 3D Sky Vault crates showing JetBrains tool capsules, Gold Coins, Time Crates, and red Glitch Bugs.
 2. **Lock & Track (`Wrap` → `Drift`):** Crates snap shut and glide across a sunlit sky arena along choreographed trajectories (`GentleCross` → `FigureEight` → `DualRingWeave` → `ProSpiralShuffle`), shifting smoothly from a readable start into a high-tempo **Turbo Drift** finish.
 3. **Pick 3 (`Pick`):** Click or tap **3 crates** before the wave countdown runs out. Rescued JetBrains tools stay locked into your Vault (no duplicate spawns), shrinking the remaining pool until you hit **20/20 (100% Victory)**.
 4. **Survive & Escalate:**
-   - **Lives:** Start with **3 lives** and no refills. Picking a Glitch Bug costs 1 life and resets your flawless wave streak.
+   - **Lives:** Start with **3 lives** and no refills. Avoid the red insect shown in the guide and in open crates. Each bug costs one life and breaks your flawless streak. The third hit or an expired pick timer ends the run.
    - **X-Ray Scanner (`Space`):** Every **3 Coins** charges an X-Ray Scan (up to 2 stored charges). Triggering it during `Drift` or `Pick` sweeps a holographic scan across the arena and reveals every closed crate for **1.5s**.
-   - **Tutorial:** Each cleared wave announces the next wave. Reopen the same guide during play to pause the round. Resume or press Escape to continue.
+   - **Time Crates:** Pick the hourglass for 3 extra seconds on the current pick timer and 2 extra seconds on the next one.
+   - **Between waves:** “Wave 1 complete! Wave 2 starting soon…” signals the next reveal. After the last tool, “Vault complete!” replaces the next-wave message.
    - **Escalation:** Waves scale from 5 crates (Waves 1–2) up to 8 crates (Waves 8+) with tighter reveal/pick windows and faster trajectories.
 5. **Booth Loop:** Runs finish on the frosted-glass **Sky Vault Collection** screen with 3-letter initials entry (`Booth Top 10`), a live `?view=board` spectator screen, and a **20-second idle auto-reset** (automatically paused while typing initials).
 
@@ -71,7 +74,8 @@ Every active collectible in `src/domain/catalog/JetBrainsCatalog.ts` can be resc
 
 | Action | Mouse / Touch | Keyboard |
 | :--- | :--- | :--- |
-| Start Run / Play Again | Click / Tap **PLAY** or **PLAY AGAIN** | `Enter` |
+| Open guide and start | **PLAY** → **START** | `Enter` twice |
+| Start a new run from results | **PLAY AGAIN** | Focus and press `Enter` |
 | Pick a Crate | Click / Tap crate in 3D arena | — |
 | Trigger X-Ray Scan | Click **X-RAY SCAN** pill | `Space` |
 | Pause and see the guide | **Tutorial** | Escape to resume |
@@ -83,7 +87,7 @@ Every active collectible in `src/domain/catalog/JetBrainsCatalog.ts` can be resc
 
 ## Offline Booth Setup
 
-The spectator board loops the victory track. Switching between the title and board in one tab crossfades preloaded tracks and preserves mute. Use the sound button or M to enable audio.
+The title screen plays `title.mp3`, the game uses `gameplay.mp3`, and the spectator board loops `victory.mp3`. Switching between the title and board in one tab crossfades preloaded tracks and preserves mute. If autoplay is blocked, select **Enable Sound** or press `M`. On a second monitor, mute one window to avoid hearing both tracks.
 
 MemoryCloud: Sky Vault makes **zero external runtime network requests**—fonts, JetBrains SVG marks, procedural Web Audio SFX, and CC0 chiptune music are all bundled locally.
 
