@@ -432,6 +432,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     await expect(gamePage.getByTestId('end-collection')).toContainText('20/20')
     await expect(gamePage.getByTestId('end-collection')).toContainText('100%')
     await expect(gamePage.getByTestId('end-time')).toBeVisible()
+    await expect(boardPage.getByTestId('community-vault')).toContainText('20 / 1,000')
 
     await gamePage.getByTestId('input-initials').fill('C9X')
     await gamePage.getByTestId('btn-save-score').click()
@@ -441,6 +442,8 @@ test.describe('MemoryCloud Booth Verification', () => {
     const boardTable = boardPage.getByTestId('board-table')
     await expect(boardTable).toContainText('C9X')
     await expect(boardTable).toContainText('100%')
+    await boardPage.reload()
+    await expect(boardPage.getByTestId('community-vault')).toContainText('20 / 1,000')
 
     assertCleanTracker(gameTracker)
     assertCleanTracker(boardTracker)

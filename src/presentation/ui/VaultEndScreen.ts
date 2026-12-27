@@ -1,4 +1,5 @@
 import { JETBRAINS_CATALOG } from '../../domain/catalog/JetBrainsCatalog'
+import { CommunityMeter } from './CommunityMeter'
 import type { EndReason, GameViewState, JetBrainsToolId, LeaderboardEntry } from '../../domain/types'
 import { getJetBrainsLogoUrl } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement, formatDuration, formatRank, formatScore, sanitizeInitials } from './format'
@@ -11,6 +12,7 @@ export interface VaultEndScreenCallbacks {
 }
 
 export class VaultEndScreen {
+  readonly community = new CommunityMeter()
   readonly element: HTMLElement
 
   private readonly callbacks: VaultEndScreenCallbacks
@@ -164,7 +166,7 @@ export class VaultEndScreen {
     this.savedNoticeEl.setAttribute('data-testid', 'saved-notice')
 
     this.lbListEl = createElement('ol', 'lb-list')
-    lbCard.append(this.saveForm, this.savedNoticeEl, this.lbListEl)
+    lbCard.append(this.saveForm, this.savedNoticeEl, this.community.element, this.lbListEl)
 
     layout.append(this.vaultCard, lbCard)
     this.element.append(layout)

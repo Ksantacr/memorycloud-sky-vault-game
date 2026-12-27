@@ -28,6 +28,14 @@ Select **PLAY** to open the tutorial, then **START** to begin. During a run, **T
 
 ---
 
+## Cloud9 Community Vault
+
+One booth, one shared goal: **rescue 1,000 tools**. Every tool counts immediately, even if the player loses or skips initials. The same tool can count again in a new run. Individual scores and the Top 10 stay separate.
+
+Open one player window and a second window at `?view=board` in the same browser profile and origin. The title and results screens show the shared total; spectators can watch it grow during play. The meter unlocks **First Light**, **Clear Skies**, **Sunset** and **Golden Sky** at 250, 500, 750 and 1,000 rescues. The count keeps growing after completion.
+
+Use a dedicated browser profile per event. See [Community Vault operation and future multi-booth design](docs/community-vault.md) for storage limits and the proposed upgrade path.
+
 ## The 20 JetBrains Collectibles
 
 Every active collectible in `src/domain/catalog/JetBrainsCatalog.ts` can be rescued once per run until the Sky Vault reaches 100%:

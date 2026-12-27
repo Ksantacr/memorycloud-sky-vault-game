@@ -1482,6 +1482,56 @@ button {
 /* ===========================
    Spectator Board (?view=board)
    =========================== */
+.community-meter {
+  --sky: #89e6ff;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 5px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border: 1px solid var(--sky);
+  border-radius: 16px;
+  background: linear-gradient(110deg, #0a305a, #135483);
+  color: white;
+  font-size: clamp(14px, 1.35vw, 22px);
+  text-align: left;
+}
+
+.community-meter[data-sky="1"] { --sky: #83f5e6; }
+.community-meter[data-sky="2"] { --sky: #a6ffad; }
+.community-meter[data-sky="3"] { --sky: #ffb989; }
+.community-meter[data-sky="4"] {
+  --sky: #ffe072;
+  background: linear-gradient(115deg, #17345a, #684319);
+}
+
+.community-meter progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--sky);
+  color-scheme: dark;
+}
+
+.community-count { color: var(--sky); font-variant-numeric: tabular-nums; }
+.community-hint { grid-column: 1 / -1; font-size: 0.9em; }
+.title-dock .community-meter, .leaderboard-card .community-meter {
+  width: min(100%, 370px);
+  padding: 7px 12px;
+  font-size: 13px;
+  gap: 3px 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .community-meter.is-unlocked { animation: community-glow 1.6s ease-out; }
+}
+
+@keyframes community-glow {
+  30% { box-shadow: 0 0 26px var(--sky); }
+}
+
 .board-screen {
   position: fixed;
   inset: 0;

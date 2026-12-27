@@ -1,4 +1,5 @@
 import type { BoardBroadcastPort } from '../../application/ports'
+import { CommunityMeter } from './CommunityMeter'
 import type { BoothBroadcastMessage, LeaderboardEntry } from '../../domain/types'
 import { JETBRAINS_BRAND_LOGO_URL } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement, formatDuration, formatRank, formatScore, isActivePhase } from './format'
@@ -12,6 +13,7 @@ export interface SpectatorBoardOptions {
 const LIVE_STATUS_STALE_MS = 15_000
 
 export class SpectatorBoardView {
+  readonly community = new CommunityMeter()
   readonly element: HTMLElement
 
   private readonly liveBarEl: HTMLElement
@@ -74,7 +76,7 @@ export class SpectatorBoardView {
     table.append(thead, this.tbodyEl)
     tableCard.append(table)
 
-    content.append(header, this.liveBarEl, tableCard)
+    content.append(header, this.liveBarEl, this.community.element, tableCard)
 
     const footer = createElement('footer', 'board-footer')
     const jbLink = createElement('a', 'board-jb-link')

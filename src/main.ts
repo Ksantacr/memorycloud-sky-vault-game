@@ -1,4 +1,6 @@
 import { SoundButton } from './presentation/ui/SoundButton'
+import { CommunityVault } from './application/CommunityVault'
+import { COMMUNITY_KEY, LocalCommunityVault } from './infrastructure/storage/LocalCommunityVault'
 import { MemoryCloudSession, createSeededRandom } from './application/MemoryCloudSession'
 import type { RandomPort } from './application/ports'
 import type {
@@ -74,6 +76,8 @@ function createRandomSource(params: URLSearchParams): RandomPort {
   return createSeededRandom(parsed)
 }
 
+const communityStore = new LocalCommunityVault()
+
 function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => void {
   const repository = new LocalLeaderboardRepository()
   const broadcast = new BroadcastChannelSync()
@@ -96,7 +100,14 @@ function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => 
   })
   root.appendChild(board.element)
 
-  const handleStorage = (): void => {
+  const refreshCommunity = (): void => {
+    const vault = new CommunityVault(communityStore.load())
+    board.community.update(vault.progress(), communityStore.temporary)
+  }
+  refreshCommunity()
+  const handleStorage = (event: StorageEvent): void => {
+    if (event.key === COMMUNITY_KEY) return refreshCommunity()
+    if (event.key === null) refreshCommunity()
     // Re-open page state cleanly via board broadcast if another tab writes directly.
     broadcast.publish({ type: 'leaderboard-updated', entries: repository.load() })
   }
@@ -199,7 +210,18 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     endScreen.update(state)
   }
 
+  const community = new CommunityVault(communityStore.load())
+  const refreshCommunity = (): void => {
+    const progress = community.progress()
+    titleScreen.community.update(progress, communityStore.temporary)
+    endScreen.community.update(progress, communityStore.temporary)
+  }
+  refreshCommunity()
   const unsubscribe = session.subscribe((event) => {
+    if (community.accept(event)) {
+      communityStore.save(community.progress().total)
+      refreshCommunity()
+    }
     audio.handleEvent(event)
     scene.handleEvent(event)
   })

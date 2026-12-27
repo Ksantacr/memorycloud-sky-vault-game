@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CommunityVault } from '../../src/application/CommunityVault'
 import {
   createSeededRandom,
   MemoryCloudSession,
@@ -59,6 +60,26 @@ function advancePastWaveClear(session: MemoryCloudSession): void {
     guard += 1
   }
 }
+
+it('keeps rescues from lost runs across players without counting other picks or score saves', () => {
+  const { session } = createSession()
+  const vault = new CommunityVault(248)
+  session.subscribe((event) => vault.accept(event))
+  for (const expected of [249, 250]) {
+    session.startRun()
+    advanceToPick(session)
+    const { crates } = session.getViewState()
+    session.pickCrate(crates.find(c => c.content.kind === 'coin')!.id)
+    session.pickCrate(crates.find(c => c.content.kind === 'collectible')!.id)
+    expect(vault.progress().total).toBe(expected)
+    session.advanceDeterministic(15000)
+    expect(session.getViewState().phase).toBe('gameover')
+    session.saveLeaderboardEntry('ABC')
+    session.resetToTitle()
+    expect(vault.progress().total).toBe(expected)
+  }
+  expect(vault.progress().milestones).toBe(1)
+})
 
 describe('MemoryCloudSession core loop', () => {
   it('transitions to wave 2 after 3 non-bug picks with flawless bonus', () => {

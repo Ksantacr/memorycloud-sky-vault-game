@@ -1,4 +1,5 @@
 import { BUG_SVG } from '../BugIcon'
+import { CommunityMeter } from './CommunityMeter'
 import { JETBRAINS_BRAND_LOGO_URL, getJetBrainsLogoUrl } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement } from './format'
 
@@ -14,6 +15,7 @@ interface TitleModal {
 }
 
 export class TitleScreen {
+  readonly community = new CommunityMeter()
   readonly element: HTMLElement
 
   private readonly callbacks: TitleScreenCallbacks
@@ -122,7 +124,7 @@ export class TitleScreen {
     actionsCard.append(this.playBtn, boardLink, this.creditsBtn)
 
     const controlsStrip = buildControlsStrip()
-    dock.append(actionsCard, controlsStrip)
+    dock.append(this.community.element, actionsCard, controlsStrip)
 
     this.credits = buildModal(this.creditsBtn, 'credits', 'Credits & Licenses')
     appendCredits(this.credits.card)
