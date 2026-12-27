@@ -15,7 +15,7 @@ import {
 } from '../../src/domain/motion/SeparationSolver'
 import { ScoringPolicy } from '../../src/domain/services/ScoringPolicy'
 import type { DomainEvent, JetBrainsToolId, LeaderboardEntry } from '../../src/domain/types'
-import { ARENA_RADIUS, CratePosition } from '../../src/domain/value-objects/CratePosition'
+import { ARENA_RADIUS, CratePosition, type PlainPosition } from '../../src/domain/value-objects/CratePosition'
 
 function createMemoryRepo(initial: readonly LeaderboardEntry[] = []): LeaderboardRepository & {
   saved: readonly LeaderboardEntry[]
@@ -295,6 +295,54 @@ describe('Leaderboard tie-breakers', () => {
 })
 
 describe('Drift trajectories & SeparationSolver', () => {
+  it('keeps each crate trackable through crossings and eases to a stop before picking', () => {
+    const { session } = createSession()
+    const distance = (a: PlainPosition, b: PlainPosition) => Math.hypot(a.x - b.x, a.z - b.z)
+    session.startRun()
+    let peakStep = 0
+    let peakStop = 0
+    let maxRadius = 0
+    let minGap = Infinity
+    for (let wave = 1; wave <= 8; wave++) {
+      for (const phase of ['reveal', 'wrap']) {
+        expect(session.getViewState().phase).toBe(phase)
+        session.advanceDeterministic(session.getViewState().phaseRemainingMs)
+      }
+      let state = session.getViewState()
+      expect(state.phase).toBe('drift')
+      let lastStep = 0
+      const duration = state.phaseRemainingMs
+      for (let elapsed = 0; elapsed < duration; elapsed += 10) {
+        const previous = state.crates
+        session.advanceDeterministic(10)
+        state = session.getViewState()
+        const positions = state.crates.map((crate) => crate.position)
+        lastStep = Math.max(...positions.map((position, i) => distance(position, previous[i].position)))
+        peakStep = Math.max(peakStep, lastStep)
+        positions.forEach((position, i) => {
+          maxRadius = Math.max(maxRadius, Math.hypot(position.x, position.z))
+          for (const other of positions.slice(i + 1)) {
+            minGap = Math.min(minGap, distance(position, other))
+          }
+        })
+      }
+      expect(state.phase).toBe('pick')
+      for (const [i, crate] of state.crates.entries()) {
+        for (const other of state.crates.slice(i + 1)) {
+          expect(distance(crate.position, other.position)).toBeGreaterThanOrEqual(1.6)
+        }
+      }
+      peakStop = Math.max(peakStop, lastStep)
+      const safe = state.crates.filter((crate) => crate.content.kind !== 'bug')
+      safe.slice(0, 3).forEach((crate) => session.pickCrate(crate.id))
+      session.advanceDeterministic(session.getViewState().phaseRemainingMs)
+    }
+    expect(peakStep).toBeLessThan(0.15)
+    expect(peakStop).toBeLessThan(0.01)
+    expect(maxRadius).toBeLessThanOrEqual(ARENA_RADIUS + 1e-6)
+    expect(minGap).toBeGreaterThanOrEqual(MIN_CRATE_SEPARATION - 1e-3)
+  })
+
   it('maintains min separation >= 1.25, radius <= 3.35, and continuous start at phase 0', () => {
     const strategies = [
       new GentleCrossTrajectory(),

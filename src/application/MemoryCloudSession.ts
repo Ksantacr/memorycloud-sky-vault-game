@@ -2,7 +2,6 @@ import { CollectibleVault } from '../domain/collections/CollectibleVault'
 import { Leaderboard } from '../domain/collections/Leaderboard'
 import { WaveCrates } from '../domain/collections/WaveCrates'
 import type { CrateVelocity } from '../domain/entities/Crate'
-import { SeparationSolver } from '../domain/motion/SeparationSolver'
 import { WaveSpeedCurve } from '../domain/motion/WaveSpeedCurve'
 import { ScoringPolicy } from '../domain/services/ScoringPolicy'
 import { type WavePlan, WavePlanner } from '../domain/services/WavePlanner'
@@ -570,12 +569,7 @@ export class MemoryCloudSession implements SessionContext {
 
   private applyTrajectoryPositions(plan: WavePlan, phase: number, dtMs: number): void {
     const items = this._crates.items()
-    const total = items.length
-    const sampled = items.map((crate, index) => {
-      const start = plan.startPositions.get(crate.id) ?? crate.position
-      return plan.trajectory.positionAt(index, total, phase, start)
-    })
-    const resolved = SeparationSolver.resolve(sampled)
+    const resolved = plan.driftPath.positionsAt(phase)
     const dtSec = Math.max(dtMs / 1000, 1e-4)
     const positionMap = new Map<string, CratePosition>()
     const velocityMap = new Map<string, CrateVelocity>()

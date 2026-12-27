@@ -1,6 +1,7 @@
 import type { CollectibleVault } from '../collections/CollectibleVault'
 import { WaveCrates } from '../collections/WaveCrates'
 import { Crate } from '../entities/Crate'
+import { DriftPath } from '../motion/DriftPath'
 import type { DriftTrajectoryStrategy } from '../motion/DriftTrajectoryStrategy'
 import { DualRingWeaveTrajectory } from '../motion/DualRingWeaveTrajectory'
 import { FigureEightOrbitTrajectory } from '../motion/FigureEightOrbitTrajectory'
@@ -30,8 +31,7 @@ export interface WavePlan {
   readonly wave: number
   readonly timing: WaveTiming
   readonly crates: WaveCrates
-  readonly startPositions: ReadonlyMap<string, CratePosition>
-  readonly trajectory: DriftTrajectoryStrategy
+  readonly driftPath: DriftPath
 }
 
 const GENTLE_CROSS = new GentleCrossTrajectory()
@@ -54,17 +54,15 @@ export class WavePlanner {
     const contents = buildContents(spec, vault.unrescuedIds(), random)
     const shuffled = shuffle(contents, random)
     const positions = buildRingPositions(shuffled.length)
-    const startPositions = new Map<string, CratePosition>()
     const crates = shuffled.map((content, index) =>
-      createWaveCrate(wave, index, content, positions[index], startPositions),
+      createWaveCrate(wave, index, content, positions[index]),
     )
 
     return {
       wave,
       timing,
       crates: WaveCrates.from(crates),
-      startPositions,
-      trajectory: trajectoryForWave(wave),
+      driftPath: new DriftPath(positions, trajectoryForWave(wave)),
     }
   }
 }
@@ -232,10 +230,8 @@ function createWaveCrate(
   index: number,
   content: CrateContent,
   position: CratePosition,
-  startPositions: Map<string, CratePosition>,
 ): Crate {
   const id = `w${wave}-c${index}`
-  startPositions.set(id, position)
   return Crate.create({
     id,
     content,
