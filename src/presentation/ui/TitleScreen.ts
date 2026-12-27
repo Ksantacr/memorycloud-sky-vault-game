@@ -1,4 +1,4 @@
-import { JETBRAINS_BRAND_LOGO_URL } from '../../infrastructure/assets/jetbrainsIcons'
+import { JETBRAINS_BRAND_LOGO_URL, getJetBrainsLogoUrl } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement } from './format'
 
 export interface TitleScreenCallbacks {
@@ -184,7 +184,7 @@ function buildControlsStrip(): HTMLElement {
     'Click / Tap 3 Crates',
     'Space: X-Ray Scan',
     'E: Overclock (-1♥)',
-    'M: Mute',
+    'M: Sound On/Off',
   ]
   items.forEach((label, index) => {
     if (index > 0) {
@@ -218,14 +218,139 @@ function buildModal(opener: HTMLButtonElement, id: string, heading: string): Tit
   return { backdrop, card, closeBtn, opener }
 }
 
+const GUIDE_LIFE_SVG = `
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M12 20.8 C10.6 19.6 3.5 14.1 3.5 8.8 C3.5 5.8 5.8 3.5 8.5 3.5 C10.2 3.5 11.4 4.3 12 5.5 C12.6 4.3 13.8 3.5 15.5 3.5 C18.2 3.5 20.5 5.8 20.5 8.8 C20.5 14.1 13.4 19.6 12 20.8 Z"
+      fill="#FF477E" stroke="#FFFFFF" stroke-width="1.4" />
+  </svg>
+`
+
+const GUIDE_TIME_SVG = `
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+    <rect x="6" y="3" width="12" height="2.4" rx="1.2" fill="#0B7FA8" />
+    <rect x="6" y="18.6" width="12" height="2.4" rx="1.2" fill="#0B7FA8" />
+    <path d="M8 5.4 L8 8 C8 10 12 12 12 12 C12 12 16 10 16 8 L16 5.4 Z" fill="#33E6F0" />
+    <path d="M8 18.6 L8 16 C8 14 12 12 12 12 C12 12 16 14 16 16 L16 18.6 Z" fill="#00AEEF" />
+  </svg>
+`
+
+const GUIDE_COIN_SVG = `
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <circle cx="12" cy="12" r="9.2" fill="#FFD24C" stroke="#D98A06" stroke-width="2" />
+    <circle cx="12" cy="12" r="6.2" fill="none" stroke="#FFF6C9" stroke-width="1.3" />
+    <path d="M12 8.2 L13.1 10.6 L15.7 10.9 L13.8 12.7 L14.3 15.3 L12 14 L9.7 15.3 L10.2 12.7 L8.3 10.9 L10.9 10.6 Z" fill="#FFF8D4" />
+  </svg>
+`
+
+const GUIDE_BUG_SVG = `
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <rect x="5" y="5" width="14" height="14" rx="3.2" fill="#1E182B" stroke="#FF2A7A" stroke-width="2" />
+    <path d="M8.5 9.5 L15.5 14.5 M15.5 9.5 L8.5 14.5" stroke="#FF4D94" stroke-width="2.2" stroke-linecap="round" />
+    <circle cx="6.2" cy="6.5" r="1.4" fill="#FF2A7A" />
+    <circle cx="17.8" cy="17.5" r="1.4" fill="#FF2A7A" />
+  </svg>
+`
+
+interface IntroGuideItemSpec {
+  readonly tone: 'good' | 'power' | 'danger'
+  readonly badge: string
+  readonly buildIcon: () => HTMLElement
+  readonly buildTitle: () => HTMLElement
+  readonly description: string
+}
+
+function createSvgIconTile(svgMarkup: string): HTMLElement {
+  const tile = createElement('span', 'intro-guide-icon')
+  tile.innerHTML = svgMarkup
+  return tile
+}
+
+function createLogoIconTile(): HTMLElement {
+  const tile = createElement('span', 'intro-guide-icon')
+  const img = document.createElement('img')
+  img.src = getJetBrainsLogoUrl('intellij-idea')
+  img.alt = ''
+  img.className = 'intro-guide-logo'
+  img.setAttribute('aria-hidden', 'true')
+  tile.append(img)
+  return tile
+}
+
+function buildIntroGuideItem(spec: IntroGuideItemSpec): HTMLElement {
+  const item = createElement('li', `intro-guide-item is-${spec.tone}`)
+  const copy = createElement('div', 'intro-guide-copy')
+  const header = createElement('div', 'intro-guide-row')
+  header.append(spec.buildTitle(), createElement('span', 'intro-guide-badge', spec.badge))
+  copy.append(header, createElement('span', 'intro-guide-desc', spec.description))
+  item.append(spec.buildIcon(), copy)
+  return item
+}
+
+function buildIntroGuide(): HTMLElement {
+  const list = createElement('ul', 'intro-guide')
+  list.setAttribute('data-testid', 'intro-guide')
+
+  const items: readonly IntroGuideItemSpec[] = [
+    {
+      tone: 'good',
+      badge: 'GOOD',
+      buildIcon: createLogoIconTile,
+      buildTitle: () => createElement('strong', 'intro-guide-title', 'JetBrains Badges'),
+      description: 'Collect all 20 tools to restore the vault',
+    },
+    {
+      tone: 'good',
+      badge: '+1 LIFE',
+      buildIcon: () => createSvgIconTile(GUIDE_LIFE_SVG),
+      buildTitle: () => createElement('strong', 'intro-guide-title', 'Life Crate'),
+      description: 'Restores a lost heart (up to 3)',
+    },
+    {
+      tone: 'good',
+      badge: '+3s',
+      buildIcon: () => createSvgIconTile(GUIDE_TIME_SVG),
+      buildTitle: () => createElement('strong', 'intro-guide-title', 'Time Crate'),
+      description: 'Adds extra pick time and next-round cushion',
+    },
+    {
+      tone: 'power',
+      badge: 'X-RAY',
+      buildIcon: () => createSvgIconTile(GUIDE_COIN_SVG),
+      buildTitle: () => {
+        const title = createElement('strong', 'intro-guide-title')
+        title.append('3 Coins + ', createElement('kbd', 'intro-kbd', 'SPACE'))
+        return title
+      },
+      description: 'See inside closed crates with X-Ray Scan',
+    },
+    {
+      tone: 'danger',
+      badge: '-1 LIFE',
+      buildIcon: () => createSvgIconTile(GUIDE_BUG_SVG),
+      buildTitle: () => createElement('strong', 'intro-guide-title', 'Bug Crate'),
+      description: 'Avoid! Picking a bug costs 1 life',
+    },
+  ]
+
+  for (const spec of items) {
+    list.append(buildIntroGuideItem(spec))
+  }
+  return list
+}
+
 function appendIntro(card: HTMLElement): HTMLButtonElement {
-  const tips = createElement('p', 'intro-tips', 'Memorize the tools. Track the crates. Pick 3 each round and avoid the bugs!')
+  const tips = createElement(
+    'p',
+    'intro-tips',
+    'Memorize the open crates, track them as they drift, and pick 3 each round.',
+  )
   tips.id = 'mc-intro-tips'
   card.setAttribute('aria-describedby', tips.id)
+  const guide = buildIntroGuide()
   const start = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'START')
   start.type = 'button'
   start.setAttribute('data-testid', 'btn-start')
-  card.append(tips, start)
+  card.append(tips, guide, start)
   return start
 }
 

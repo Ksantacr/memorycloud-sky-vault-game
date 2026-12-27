@@ -1,4 +1,4 @@
-import type { AudioPort } from '../../application/ports'
+import type { AudioPort, AudioUiState } from '../../application/ports'
 import type { CrateContent, DomainEvent, DriftTempo, EndReason } from '../../domain/types'
 
 type MusicTrackName = 'title' | 'gameplay' | 'victory'
@@ -82,31 +82,56 @@ export class HybridAudioEngine implements AudioPort {
     if (this.context === null) {
       return
     }
-    this.unlocked = true
-    this.resumeContextSafely(this.context)
+    if (this.desiredTrack === 'none') {
+      this.desiredTrack = 'title'
+      this.currentTrack = 'title'
+    }
     this.preloadMusicTracks()
 
-    if (this.desiredTrack === 'none') {
-      this.transitionToTrack('title')
+    if (this.context.state === 'running') {
+      this.handleContextRunning()
       return
     }
-    if (this.activeMusic === null) {
-      this.transitionToTrack(this.desiredTrack)
-    }
+    this.resumeContextSafely(this.context)
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted
-    if (this.context === null || this.masterGain === null) {
-      return
-    }
-    const target = muted ? 0 : MASTER_LINEAR_GAIN
-    const now = this.context.currentTime
-    this.masterGain.gain.cancelScheduledValues(now)
-    this.masterGain.gain.setTargetAtTime(target, now, 0.015)
+    this.syncMasterGain()
   }
 
   isMuted(): boolean {
+    return this.muted
+  }
+
+  isRunning(): boolean {
+    return this.context !== null && this.context.state === 'running'
+  }
+
+  getUiState(): AudioUiState {
+    if (this.muted) {
+      return 'muted'
+    }
+    if (this.isRunning()) {
+      return 'on'
+    }
+    return 'locked'
+  }
+
+  toggleMute(): boolean {
+    if (this.disposed) {
+      return this.muted
+    }
+    this.ensureAudioGraph()
+    if (!this.muted && this.context !== null && this.context.state !== 'running') {
+      this.unlock()
+      return false
+    }
+    const nextMuted = !this.muted
+    this.setMuted(nextMuted)
+    if (!nextMuted) {
+      this.unlock()
+    }
     return this.muted
   }
 
@@ -196,6 +221,7 @@ export class HybridAudioEngine implements AudioPort {
     if (this.context !== null) {
       const ctx = this.context
       this.context = null
+      ctx.removeEventListener('statechange', this.handleContextStateChange)
       ctx.close().catch(() => {})
     }
     this.masterGain?.disconnect()
@@ -253,6 +279,7 @@ export class HybridAudioEngine implements AudioPort {
       sfxCompressor.connect(sfxBusGain)
 
       this.context = ctx
+      ctx.addEventListener('statechange', this.handleContextStateChange)
       this.masterGain = masterGain
       this.musicBusGain = musicBusGain
       this.musicDuckGain = musicDuckGain
@@ -265,9 +292,43 @@ export class HybridAudioEngine implements AudioPort {
     }
   }
 
+  private readonly handleContextStateChange = (): void => {
+    if (this.context?.state === 'running') {
+      this.handleContextRunning()
+    }
+  }
+
+  private handleContextRunning(): void {
+    if (this.disposed || this.context === null || this.context.state !== 'running') {
+      return
+    }
+    this.unlocked = true
+    this.syncMasterGain()
+    const targetTrack = this.desiredTrack === 'none' ? 'title' : this.desiredTrack
+    if (this.activeMusic?.track !== targetTrack) {
+      this.transitionToTrack(targetTrack)
+    }
+  }
+
+  private syncMasterGain(): void {
+    if (this.context === null || this.masterGain === null) {
+      return
+    }
+    const target = this.muted ? 0 : MASTER_LINEAR_GAIN
+    const now = this.context.currentTime
+    this.masterGain.gain.cancelScheduledValues(now)
+    this.masterGain.gain.setTargetAtTime(target, now, 0.015)
+  }
+
   private resumeContextSafely(ctx: AudioContext): void {
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {})
+    if (ctx.state === 'running') {
+      this.handleContextRunning()
+      return
+    }
+    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+      ctx.resume()
+        .then(() => this.handleContextRunning())
+        .catch(() => {})
     }
   }
 
@@ -361,6 +422,9 @@ export class HybridAudioEngine implements AudioPort {
     const buffer = this.musicBuffers.get(track)
     if (buffer === undefined) {
       this.loadTrack(track)
+      return
+    }
+    if (this.context.state !== 'running') {
       return
     }
     if (this.activeMusic?.track === track) {

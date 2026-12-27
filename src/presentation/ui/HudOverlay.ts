@@ -1,3 +1,4 @@
+import type { AudioUiState } from '../../application/ports'
 import type { Air9SpeechDto, GameViewState } from '../../domain/types'
 import { createAir9Avatar, type Air9AvatarHandle } from './Air9Avatar'
 import { createElement, formatScore, isActivePhase } from './format'
@@ -30,18 +31,37 @@ const BOLT_ICON_SVG = `
 `
 
 const SPEAKER_ON_SVG = `
-  <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
-    <path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13" />
+    <path class="hud-sound-wave" d="M15.5 8.5a5 5 0 0 1 0 7" />
+    <path class="hud-sound-wave hud-sound-wave-outer" d="M18.8 5.5a9.5 9.5 0 0 1 0 13" />
   </svg>
 `
 
 const SPEAKER_OFF_SVG = `
-  <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
-    <path d="M22 9l-6 6M16 9l6 6" />
+    <path class="hud-sound-mute-slash" d="M22 9l-6 6M16 9l6 6" />
   </svg>
 `
+
+const AUDIO_CONTROL_COPY: Readonly<Record<AudioUiState, { readonly label: string; readonly ariaLabel: string; readonly icon: string }>> = {
+  on: {
+    label: 'SOUND ON',
+    ariaLabel: 'Mute music and sound effects (M)',
+    icon: SPEAKER_ON_SVG,
+  },
+  muted: {
+    label: 'MUTED',
+    ariaLabel: 'Unmute music and sound effects (M)',
+    icon: SPEAKER_OFF_SVG,
+  },
+  locked: {
+    label: 'ENABLE SOUND',
+    ariaLabel: 'Enable music and sound effects (M)',
+    icon: SPEAKER_ON_SVG,
+  },
+}
 
 const URGENT_PICK_THRESHOLD_MS = 2500
 
@@ -69,6 +89,7 @@ export class HudOverlay {
   private readonly overclockBtn: HTMLButtonElement
   private readonly muteBtn: HTMLButtonElement
   private readonly muteIconEl: HTMLElement
+  private readonly muteLabelEl: HTMLElement
 
   private heartEls: HTMLElement[] = []
   private pipEls: HTMLElement[] = []
@@ -89,7 +110,7 @@ export class HudOverlay {
   private lastCanXRay = false
   private lastScanning = false
   private lastCanOverclock = false
-  private lastMuted: boolean | null = null
+  private lastAudioState: AudioUiState | null = null
 
   private readonly handleXRayClick = (): void => {
     this.callbacks.onXRay()
@@ -196,9 +217,10 @@ export class HudOverlay {
     this.muteBtn = createElement('button', 'mc-btn hud-btn-mute')
     this.muteBtn.type = 'button'
     this.muteBtn.setAttribute('data-testid', 'btn-mute')
-    this.muteIconEl = createElement('span')
+    this.muteIconEl = createElement('span', 'hud-mute-icon')
+    this.muteLabelEl = createElement('span', 'hud-mute-label', 'SOUND ON')
     const muteHint = createElement('span', 'hud-key-hint', 'M')
-    this.muteBtn.append(this.muteIconEl, muteHint)
+    this.muteBtn.append(this.muteIconEl, this.muteLabelEl, muteHint)
     this.muteBtn.addEventListener('click', this.handleMuteClick)
 
     right.append(this.xRayBtn, this.overclockBtn, this.muteBtn)
@@ -206,19 +228,20 @@ export class HudOverlay {
     this.element.append(topBar)
   }
 
-  update(state: GameViewState, speech: Air9SpeechDto | null, muted: boolean): void {
+  update(state: GameViewState, speech: Air9SpeechDto | null, audioState: AudioUiState): void {
     if (state.phase === 'title') {
-      this.element.classList.add('is-hidden')
-      this.element.classList.remove('is-compact')
+      this.element.classList.remove('is-hidden', 'is-compact')
+      this.element.classList.add('is-title')
+      this.updateAudioControl(audioState)
       return
     }
 
     const active = isActivePhase(state.phase)
-    this.element.classList.remove('is-hidden')
+    this.element.classList.remove('is-hidden', 'is-title')
     this.element.classList.toggle('is-compact', !active)
 
     this.updateSpeech(speech)
-    this.updateMute(muted)
+    this.updateAudioControl(audioState)
 
     if (!active) {
       return
@@ -387,14 +410,18 @@ export class HudOverlay {
     }
   }
 
-  private updateMute(muted: boolean): void {
-    if (this.lastMuted === muted) {
+  private updateAudioControl(audioState: AudioUiState): void {
+    if (this.lastAudioState === audioState) {
       return
     }
-    this.lastMuted = muted
-    this.muteIconEl.innerHTML = muted ? SPEAKER_OFF_SVG : SPEAKER_ON_SVG
-    this.muteBtn.setAttribute('aria-pressed', String(muted))
-    this.muteBtn.setAttribute('aria-label', muted ? 'Unmute audio (M)' : 'Mute audio (M)')
+    this.lastAudioState = audioState
+    const copy = AUDIO_CONTROL_COPY[audioState]
+    this.muteBtn.setAttribute('data-sound-state', audioState)
+    this.muteIconEl.innerHTML = copy.icon
+    this.muteLabelEl.textContent = copy.label
+    this.muteBtn.setAttribute('aria-pressed', String(audioState === 'muted'))
+    this.muteBtn.setAttribute('aria-label', copy.ariaLabel)
+    this.muteBtn.title = copy.ariaLabel
   }
 }
 

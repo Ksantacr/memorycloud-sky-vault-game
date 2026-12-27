@@ -23,10 +23,15 @@ export interface BoardBroadcastPort {
   dispose(): void
 }
 
+export type AudioUiState = 'on' | 'muted' | 'locked'
+
 export interface AudioPort {
   unlock(): void
   setMuted(muted: boolean): void
   isMuted(): boolean
+  isRunning(): boolean
+  getUiState(): AudioUiState
+  toggleMute(): boolean
   handleEvent(event: DomainEvent): void
   setDriftIntensity(tempo: 'slow' | 'fast', urgency: number): void
   getDiagnostics(): {

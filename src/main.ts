@@ -105,6 +105,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
   const repository = new LocalLeaderboardRepository()
   const broadcast = new BroadcastChannelSync()
   const audio = new HybridAudioEngine()
+  audio.unlock()
   const session = new MemoryCloudSession({
     random: createRandomSource(params),
     leaderboardRepository: repository,
@@ -131,8 +132,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
       syncAll()
     },
     onToggleMute: () => {
-      audio.unlock()
-      audio.setMuted(!audio.isMuted())
+      audio.toggleMute()
       syncAll()
     },
   })
@@ -177,7 +177,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
     audio.setDriftIntensity(drifting ? state.driftTempo : 'slow', drifting ? state.driftProgress : pickUrgency)
 
     scene.syncState(visualState)
-    hud.update(state, session.getAir9Speech(), audio.isMuted())
+    hud.update(state, session.getAir9Speech(), audio.getUiState())
     titleScreen.setVisible(state.phase === 'title')
     endScreen.update(state)
   }
@@ -187,11 +187,46 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
     scene.handleEvent(event)
   })
 
-  const unlockOnGesture = (): void => {
-    audio.unlock()
+  const unlockEvents = ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'] as const
+  let unlockListenersActive = true
+
+  const removeUnlockListeners = (): void => {
+    if (!unlockListenersActive) {
+      return
+    }
+    unlockListenersActive = false
+    for (const eventName of unlockEvents) {
+      window.removeEventListener(eventName, unlockOnGesture)
+    }
   }
-  window.addEventListener('pointerdown', unlockOnGesture, { once: true })
-  window.addEventListener('keydown', unlockOnGesture, { once: true })
+
+  const isMuteToggleInteraction = (event: Event): boolean => {
+    if (event instanceof KeyboardEvent && event.key.toLowerCase() === 'm') {
+      return true
+    }
+    return event.target instanceof Element && event.target.closest('[data-testid="btn-mute"]') !== null
+  }
+
+  const unlockOnGesture = (event: Event): void => {
+    if (isMuteToggleInteraction(event)) {
+      return
+    }
+    audio.unlock()
+    if (audio.isRunning()) {
+      removeUnlockListeners()
+    }
+  }
+
+  for (const eventName of unlockEvents) {
+    window.addEventListener(eventName, unlockOnGesture)
+  }
+
+  const handleVisibilityChange = (): void => {
+    if (document.visibilityState === 'visible' && !audio.isMuted()) {
+      audio.unlock()
+    }
+  }
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 
   const handleKeyDown = (event: KeyboardEvent): void => {
     const target = event.target as HTMLElement | null
@@ -205,8 +240,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
       return
     }
     if (key === 'm' && !isTyping) {
-      audio.unlock()
-      audio.setMuted(!audio.isMuted())
+      audio.toggleMute()
       syncAll()
       return
     }
@@ -290,8 +324,8 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
     window.cancelAnimationFrame(rafId)
     window.removeEventListener('keydown', handleKeyDown)
     window.removeEventListener('resize', handleResize)
-    window.removeEventListener('pointerdown', unlockOnGesture)
-    window.removeEventListener('keydown', unlockOnGesture)
+    removeUnlockListeners()
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
     unsubscribe()
     delete window.__memoryCloudTelemetry
     hud.dispose()

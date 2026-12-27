@@ -237,7 +237,18 @@ test.describe('MemoryCloud Booth Verification', () => {
     await page.keyboard.up('Enter')
     const intro = page.getByRole('dialog', { name: 'Collect all 20 tools in record time!' })
     await expect(intro).toBeVisible()
-    await expect(page.getByTestId('btn-start')).toBeFocused()
+    const introGuide = page.getByTestId('intro-guide')
+    await expect(introGuide).toBeVisible()
+    await expect(introGuide).toContainText('JetBrains')
+    await expect(introGuide).toContainText('Life')
+    await expect(introGuide).toContainText('Time')
+    await expect(introGuide).toContainText('SPACE')
+    await expect(introGuide).toContainText('-1 LIFE')
+    const startBtn = page.getByTestId('btn-start')
+    await expect(startBtn).toBeFocused()
+    const startBox = await startBtn.boundingBox()
+    expect(startBox).not.toBeNull()
+    expect(startBox!.y + startBox!.height).toBeLessThanOrEqual(674)
     expect(await advanceMs(page, 5000)).toMatchObject({ phase: 'title', elapsedMs: 0 })
     await page.keyboard.press('Escape')
     await expect(play).toBeFocused()
@@ -454,11 +465,23 @@ test.describe('MemoryCloud Booth Verification', () => {
     })
 
     await page.goto('http://127.0.0.1:4180/?seed=42&testClock=1')
+    const muteBtn = page.getByTestId('btn-mute')
+    await expect(muteBtn).toBeVisible()
+    await expect(muteBtn).toContainText(/SOUND ON|ENABLE SOUND/)
+    const heroBox = await page.locator('.title-hero').boundingBox()
+    const titleMuteBox = await muteBtn.boundingBox()
+    expect(heroBox).not.toBeNull()
+    expect(titleMuteBox).not.toBeNull()
+    expect(
+      titleMuteBox!.x >= heroBox!.x + heroBox!.width ||
+        titleMuteBox!.y + titleMuteBox!.height <= heroBox!.y,
+    ).toBe(true)
+
     await page.getByTestId('btn-play').click()
     await page.getByTestId('btn-start').click()
 
-    const muteBtn = page.getByTestId('btn-mute')
     await expect(muteBtn).toBeVisible()
+    await expect(muteBtn).toContainText('SOUND ON')
 
     await muteBtn.click()
     let muted = await page.evaluate(() => {
@@ -467,6 +490,7 @@ test.describe('MemoryCloud Booth Verification', () => {
       return t.getAudioDiagnostics().muted
     })
     expect(muted).toBe(true)
+    await expect(muteBtn).toContainText('MUTED')
 
     await muteBtn.click()
     muted = await page.evaluate(() => {
@@ -475,6 +499,12 @@ test.describe('MemoryCloud Booth Verification', () => {
       return t.getAudioDiagnostics().muted
     })
     expect(muted).toBe(false)
+    await expect(muteBtn).toContainText('SOUND ON')
+
+    await page.keyboard.press('m')
+    await expect(muteBtn).toContainText('MUTED')
+    await page.keyboard.press('m')
+    await expect(muteBtn).toContainText('SOUND ON')
 
     // Fast-forward to Game Over and save initials with blocked localStorage
     const pickState = await advanceUntilPhase(page, 'pick')
