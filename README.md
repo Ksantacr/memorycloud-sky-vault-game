@@ -149,7 +149,7 @@ src/
 └── main.ts          # Composition root (?view=board spectator mode vs player kiosk mode)
 ```
 
-- **JetBrains Tooling Used:** Developed in **JetBrains Rider** (workspace metadata in `.idea/`) and orchestrated with **JetBrains Air** across design locking, Clean Architecture scaffolding, parallel layer implementation, and automated browser QA.
+- **JetBrains Tooling Used:** Developed in **JetBrains Rider** (workspace metadata in `.idea/`) and orchestrated with **JetBrains Air** across design locking, Clean Architecture scaffolding, parallel layer implementation, and automated browser QA. See [`AI_SHOWCASE.md`](AI_SHOWCASE.md) for the full JetBrains Rider + Air workflow write-up.
 
 ---
 
