@@ -171,11 +171,10 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
         ? { ...state, crates: SHOWCASE_CRATES }
         : state
 
-    const urgency =
-      state.phase === 'pick' && state.pickDurationMs > 0
-        ? Math.max(0, Math.min(1, 1 - state.phaseRemainingMs / state.pickDurationMs))
-        : state.driftProgress
-    audio.setDriftIntensity(state.driftTempo, urgency)
+    const picking = state.phase === 'pick' && state.pickDurationMs > 0
+    const pickUrgency = picking ? 1 - state.phaseRemainingMs / state.pickDurationMs : 0
+    const drifting = state.phase === 'drift'
+    audio.setDriftIntensity(drifting ? state.driftTempo : 'slow', drifting ? state.driftProgress : pickUrgency)
 
     scene.syncState(visualState)
     hud.update(state, session.getAir9Speech(), audio.isMuted())

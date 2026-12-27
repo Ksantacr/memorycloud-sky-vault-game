@@ -14,8 +14,8 @@ const MUSIC_TRACKS: readonly MusicTrackName[] = ['title', 'gameplay', 'victory']
 const PENTATONIC_PICK_RATIOS: readonly number[] = [1, 1.122462, 1.259921, 1.498307, 1.681793]
 
 const MASTER_LINEAR_GAIN = 0.85
-const MUSIC_BUS_GAIN = 0.42
-const SFX_BUS_GAIN = 0.9
+const MUSIC_BUS_GAIN = 0.36
+const SFX_BUS_GAIN = 0.74
 const CROSSFADE_SECONDS = 0.65
 const GAMEOVER_FILTER_HZ = 950
 const GAMEOVER_MUSIC_GAIN = 0.42
@@ -122,7 +122,7 @@ export class HybridAudioEngine implements AudioPort {
         this.playCratesWrapped()
         break
       case 'drift-tempo-changed':
-        this.handleDriftTempoChanged(event.tempo)
+        if (event.tempo === 'fast') this.playFastDriftWhoosh()
         break
       case 'crate-picked':
         this.playCratePicked(event.content, event.pickIndex)
@@ -131,7 +131,7 @@ export class HybridAudioEngine implements AudioPort {
         this.playXRayChargeReady()
         break
       case 'xray-activated':
-        this.playXRayActivated()
+        if (event.source === 'scan') this.playXRayActivated()
         break
       case 'overclock-activated':
         this.playOverclockActivated()
@@ -157,8 +157,11 @@ export class HybridAudioEngine implements AudioPort {
   }
 
   setDriftIntensity(tempo: DriftTempo, urgency: number): void {
+    // Small filter steps glide together without scheduling a new target every frame.
+    const level = Math.round(clamp(urgency, 0, 1) * 20) / 20
+    if (this.driftTempo === tempo && this.driftUrgency === level) return
     this.driftTempo = tempo
-    this.driftUrgency = clamp(urgency, 0, 1)
+    this.driftUrgency = level
     this.applyDriftModulation()
   }
 
@@ -326,7 +329,6 @@ export class HybridAudioEngine implements AudioPort {
     this.driftTempo = 'slow'
     this.driftUrgency = 0
     this.transitionToTrack('gameplay')
-    this.applyDriftModulation()
   }
 
   private handleResetToTitle(): void {
@@ -334,14 +336,6 @@ export class HybridAudioEngine implements AudioPort {
     this.driftTempo = 'slow'
     this.driftUrgency = 0
     this.transitionToTrack('title')
-  }
-
-  private handleDriftTempoChanged(tempo: DriftTempo): void {
-    this.driftTempo = tempo
-    this.applyDriftModulation()
-    if (tempo === 'fast') {
-      this.playFastDriftWhoosh()
-    }
   }
 
   private handleRunEnded(reason: Exclude<EndReason, null>): void {
@@ -380,7 +374,6 @@ export class HybridAudioEngine implements AudioPort {
     const source = this.context.createBufferSource()
     source.buffer = buffer
     source.loop = true
-    source.playbackRate.value = track === 'gameplay' ? this.resolveGameplayPlaybackRate() : 1
 
     const gain = this.context.createGain()
     gain.gain.setValueAtTime(0, now)
@@ -391,10 +384,10 @@ export class HybridAudioEngine implements AudioPort {
     source.start(now)
 
     this.activeMusic = { track, source, gain }
-    this.restoreTrackPresence(track)
+    this.restoreTrackPresence(track, true)
   }
 
-  private restoreTrackPresence(track: MusicTrackName): void {
+  private restoreTrackPresence(track: MusicTrackName, fadingIn = false): void {
     if (this.context === null || this.musicFilter === null || this.activeMusic === null) {
       return
     }
@@ -405,7 +398,7 @@ export class HybridAudioEngine implements AudioPort {
     }
     const targetCutoff = track === 'victory' ? 16000 : track === 'title' ? 14000 : this.resolveGameplayFilterHz()
     this.musicFilter.frequency.setTargetAtTime(targetCutoff, now, 0.16)
-    this.activeMusic.gain.gain.setTargetAtTime(1, now, 0.18)
+    if (!fadingIn) this.activeMusic.gain.gain.setTargetAtTime(1, now, 0.18)
   }
 
   private fadeOutActiveMusic(now: number): void {
@@ -415,9 +408,11 @@ export class HybridAudioEngine implements AudioPort {
     }
     this.activeMusic = null
     try {
-      previous.gain.gain.cancelScheduledValues(now)
-      previous.gain.gain.setValueAtTime(Math.max(previous.gain.gain.value, MIN_EXPONENTIAL_GAIN), now)
-      previous.gain.gain.linearRampToValueAtTime(0, now + CROSSFADE_SECONDS)
+      const gain = previous.gain.gain
+      const current = gain.value
+      gain.cancelScheduledValues(now)
+      gain.setValueAtTime(current, now)
+      gain.linearRampToValueAtTime(0, now + CROSSFADE_SECONDS)
       previous.source.stop(now + CROSSFADE_SECONDS + 0.05)
       previous.source.onended = () => {
         previous.source.disconnect()
@@ -444,18 +439,9 @@ export class HybridAudioEngine implements AudioPort {
     active.gain.disconnect()
   }
 
-  private resolveGameplayPlaybackRate(): number {
-    if (this.driftTempo === 'fast') {
-      return 1.09 + this.driftUrgency * 0.05
-    }
-    return 1 + this.driftUrgency * 0.02
-  }
-
   private resolveGameplayFilterHz(): number {
-    if (this.driftTempo === 'fast') {
-      return 13500 + this.driftUrgency * 4500
-    }
-    return 8000 + this.driftUrgency * 2500
+    const baseHz = this.driftTempo === 'fast' ? 11500 : 10000
+    return baseHz + this.driftUrgency * 1500
   }
 
   private applyDriftModulation(): void {
@@ -466,8 +452,7 @@ export class HybridAudioEngine implements AudioPort {
       return
     }
     const now = this.context.currentTime
-    this.activeMusic.source.playbackRate.setTargetAtTime(this.resolveGameplayPlaybackRate(), now, 0.14)
-    this.musicFilter.frequency.setTargetAtTime(this.resolveGameplayFilterHz(), now, 0.16)
+    this.musicFilter.frequency.setTargetAtTime(this.resolveGameplayFilterHz(), now, 0.24)
   }
 
   private applyGameOverMellowFade(): void {
@@ -488,9 +473,10 @@ export class HybridAudioEngine implements AudioPort {
     const now = this.context.currentTime
     const duckLinear = dbToLinear(depthDb)
     const gain = this.musicDuckGain.gain
+    const current = gain.value
     gain.cancelScheduledValues(now)
-    gain.setValueAtTime(Math.max(gain.value, MIN_EXPONENTIAL_GAIN), now)
-    gain.linearRampToValueAtTime(duckLinear, now + 0.02)
+    gain.setValueAtTime(current, now)
+    gain.linearRampToValueAtTime(duckLinear, now + 0.035)
     gain.setTargetAtTime(1, now + 0.05, recoverySeconds / 3)
   }
 
@@ -535,7 +521,7 @@ export class HybridAudioEngine implements AudioPort {
       osc.detune.setValueAtTime(options.detuneCents, options.startTime)
     }
 
-    const attack = options.attack ?? 0.008
+    const attack = Math.max(0.006, options.attack ?? 0.012)
     const releaseEnd = options.startTime + options.duration
     env.gain.setValueAtTime(MIN_EXPONENTIAL_GAIN, options.startTime)
     env.gain.linearRampToValueAtTime(options.peakGain, options.startTime + attack)
@@ -621,7 +607,7 @@ export class HybridAudioEngine implements AudioPort {
       peakGain: 0.14,
     })
     this.startTone({
-      type: 'square',
+      type: 'triangle',
       startFreq: 980,
       endFreq: 480,
       startTime: now + 0.012,
@@ -646,7 +632,7 @@ export class HybridAudioEngine implements AudioPort {
       startFreq: 320,
       endFreq: 1950 * intensityBoost,
       q: 2.4,
-      peakGain: 0.24,
+      peakGain: 0.16,
     })
     this.startTone({
       type: 'sine',
@@ -654,7 +640,7 @@ export class HybridAudioEngine implements AudioPort {
       endFreq: 620 * intensityBoost,
       startTime: now + 0.02,
       duration: 0.36,
-      peakGain: 0.08,
+      peakGain: 0.045,
       attack: 0.04,
     })
   }
@@ -696,31 +682,14 @@ export class HybridAudioEngine implements AudioPort {
       startFreq: rootFreq,
       startTime: now,
       duration: 0.32,
-      peakGain: 0.16,
-      detuneCents: -4,
-    })
-    this.startTone({
-      type: 'triangle',
-      startFreq: rootFreq,
-      startTime: now,
-      duration: 0.28,
-      peakGain: 0.1,
-      detuneCents: 4,
+      peakGain: 0.18,
     })
     this.startTone({
       type: 'sine',
       startFreq: fifthFreq,
       startTime: now + 0.035,
       duration: 0.26,
-      peakGain: 0.1,
-      detuneCents: 3,
-    })
-    this.startNoiseBurst({
-      startTime: now,
-      duration: 0.04,
-      filterType: 'highpass',
-      startFreq: 4200,
-      peakGain: 0.06,
+      peakGain: 0.07,
     })
   }
 
@@ -835,7 +804,7 @@ export class HybridAudioEngine implements AudioPort {
       return
     }
     this.recordSfxPlay()
-    this.duckMusic(-5, 0.22)
+    this.duckMusic(-3, 0.4)
     const now = this.context.currentTime
 
     const filter = this.context.createBiquadFilter()
@@ -882,7 +851,7 @@ export class HybridAudioEngine implements AudioPort {
       return
     }
     this.recordSfxPlay()
-    this.duckMusic(-5, 0.22)
+    this.duckMusic(-3, 0.4)
     const now = this.context.currentTime
 
     const surgeFilter = this.context.createBiquadFilter()
@@ -924,7 +893,7 @@ export class HybridAudioEngine implements AudioPort {
       return
     }
     this.recordSfxPlay()
-    this.duckMusic(-5, 0.22)
+    this.duckMusic(-3, 0.4)
     const now = this.context.currentTime
 
     this.startTone({
