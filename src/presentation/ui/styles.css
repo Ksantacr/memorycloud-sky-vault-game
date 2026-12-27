@@ -729,7 +729,7 @@ button {
   font-weight: 700;
 }
 
-/* Credits Modal */
+/* Title dialogs */
 .mc-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -745,7 +745,7 @@ button {
 
 .mc-modal-card {
   position: relative;
-  width: min(560px, 94vw);
+  width: min(560px, 100%);
   max-height: 88vh;
   overflow-y: auto;
   padding: 26px 28px;
@@ -772,6 +772,7 @@ button {
 }
 
 .mc-modal-close {
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -788,6 +789,31 @@ button {
 .mc-modal-close:hover {
   background: #e6f6ff;
   border-color: var(--mc-blue);
+}
+
+.intro-modal {
+  width: min(448px, 100%);
+  padding: clamp(18px, 5vw, 32px);
+  text-align: center;
+}
+
+.intro-modal .mc-modal-title {
+  font-size: clamp(22px, 5vw, 30px);
+  line-height: 1.1;
+  text-align: left;
+  text-wrap: balance;
+}
+
+.intro-tips {
+  margin: 0 auto 22px;
+  color: var(--mc-slate);
+  font-size: 17px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.intro-modal .title-btn-play {
+  background: linear-gradient(#126ad1, #104aa1);
 }
 
 .credits-brand-box {
@@ -1587,7 +1613,7 @@ button {
     padding: 12px 16px;
   }
   .hud-top-bar {
-    grid-template-columns: minmax(200px, 1fr) auto minmax(340px, 1fr);
+    grid-template-columns: minmax(180px, 1fr) auto minmax(max-content, 1fr);
     gap: 10px;
   }
   .air9-avatar {
@@ -1636,7 +1662,7 @@ button {
   }
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1220px) {
   .hud-top-bar {
     grid-template-columns: 1fr auto;
     grid-template-areas:
@@ -1670,6 +1696,75 @@ button {
   }
   .vault-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .hud-overlay {
+    padding: 10px 8px;
+  }
+  .hud-overlay:not(.is-compact) .hud-top-bar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'left' 'center' 'right';
+    grid-template-rows: auto 1fr auto;
+    height: 100%;
+  }
+  .hud-left,
+  .hud-right {
+    justify-content: center;
+  }
+  .hud-right {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .air9-avatar {
+    width: 42px;
+    height: 42px;
+    flex-basis: 42px;
+  }
+  .air9-avatar svg {
+    width: 36px;
+    height: 36px;
+  }
+  .hud-key-hint {
+    display: none;
+  }
+  .hud-right .mc-btn {
+    min-height: 44px;
+    padding: 6px 8px;
+    gap: 3px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hud-progress-track,
+  .hud-action-pill .hud-icon-svg {
+    display: none;
+  }
+  .hud-capsule {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+  .hud-wave-pill {
+    padding-inline: 5px;
+    white-space: nowrap;
+  }
+  .hud-lives {
+    gap: 1px;
+  }
+  .hud-heart {
+    width: 16px;
+    height: 16px;
+  }
+  .hud-timer-track {
+    width: 20vw;
+  }
+  .title-actions-card {
+    gap: 8px;
+    padding: 10px;
+    border-radius: var(--mc-radius-card);
+  }
+  .title-secondary-link {
+    padding-inline: 8px;
   }
 }
 

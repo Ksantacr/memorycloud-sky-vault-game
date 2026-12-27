@@ -5,47 +5,60 @@ export interface TitleScreenCallbacks {
   readonly onPlay: () => void
 }
 
+interface TitleModal {
+  readonly backdrop: HTMLElement
+  readonly card: HTMLElement
+  readonly closeBtn: HTMLButtonElement
+  readonly opener: HTMLButtonElement
+}
+
 export class TitleScreen {
   readonly element: HTMLElement
 
   private readonly callbacks: TitleScreenCallbacks
   private readonly playBtn: HTMLButtonElement
   private readonly creditsBtn: HTMLButtonElement
-  private readonly modalBackdrop: HTMLElement
-  private readonly modalCloseBtn: HTMLButtonElement
-  private readonly modalCard: HTMLElement
-  private modalOpen = false
+  private readonly credits: TitleModal
+  private readonly intro: TitleModal
+  private readonly startBtn: HTMLButtonElement
+  private activeModal: TitleModal | null = null
 
-  private readonly handlePlayClick = (): void => {
+  private readonly handleStart = (): void => {
+    if (this.activeModal !== this.intro) return
+    this.closeModal(false)
     this.callbacks.onPlay()
   }
 
-  private readonly handleOpenCredits = (): void => {
-    this.openCredits()
+  readonly openIntro = (): void => {
+    this.openModal(this.intro, this.startBtn)
   }
 
-  private readonly handleCloseCredits = (): void => {
-    this.closeCredits()
+  private readonly handleOpenCredits = (): void => {
+    this.openModal(this.credits, this.credits.closeBtn)
+  }
+
+  private readonly handleClose = (): void => {
+    this.closeModal()
   }
 
   private readonly handleBackdropClick = (event: MouseEvent): void => {
-    if (event.target === this.modalBackdrop) {
-      this.closeCredits()
+    if (event.target === this.activeModal?.backdrop) {
+      this.closeModal()
     }
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
-    if (!this.modalOpen) {
+    if (!this.activeModal) {
       return
     }
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      this.closeCredits()
+      this.closeModal()
       return
     }
     if (event.key === 'Tab') {
-      this.trapFocus(event)
+      this.trapFocus(event, this.activeModal.card)
     }
   }
 
@@ -76,7 +89,7 @@ export class TitleScreen {
     this.playBtn = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'PLAY')
     this.playBtn.type = 'button'
     this.playBtn.setAttribute('data-testid', 'btn-play')
-    this.playBtn.addEventListener('click', this.handlePlayClick)
+    this.playBtn.addEventListener('click', this.openIntro)
 
     const boardLink = createElement('a', 'title-secondary-link', 'Spectator Board')
     boardLink.href = '?view=board'
@@ -85,8 +98,6 @@ export class TitleScreen {
     this.creditsBtn = createElement('button', 'title-secondary-link', 'Credits & Licenses')
     this.creditsBtn.type = 'button'
     this.creditsBtn.setAttribute('data-testid', 'btn-credits')
-    this.creditsBtn.setAttribute('aria-haspopup', 'dialog')
-    this.creditsBtn.setAttribute('aria-expanded', 'false')
     this.creditsBtn.addEventListener('click', this.handleOpenCredits)
 
     actionsCard.append(this.playBtn, boardLink, this.creditsBtn)
@@ -94,67 +105,59 @@ export class TitleScreen {
     const controlsStrip = buildControlsStrip()
     dock.append(actionsCard, controlsStrip)
 
-    // Credits & Licenses Modal
-    const modal = buildCreditsModal()
-    this.modalBackdrop = modal.backdrop
-    this.modalCard = modal.card
-    this.modalCloseBtn = modal.closeBtn
-    this.modalCloseBtn.addEventListener('click', this.handleCloseCredits)
-    this.modalBackdrop.addEventListener('click', this.handleBackdropClick)
+    this.credits = buildModal(this.creditsBtn, 'credits', 'Credits & Licenses')
+    appendCredits(this.credits.card)
+    this.intro = buildModal(this.playBtn, 'intro', 'Collect all 20 tools in record time!')
+    this.startBtn = appendIntro(this.intro.card)
+    this.startBtn.addEventListener('click', this.handleStart)
+    for (const modal of [this.credits, this.intro]) {
+      modal.closeBtn.addEventListener('click', this.handleClose)
+      modal.backdrop.addEventListener('click', this.handleBackdropClick)
+    }
     window.addEventListener('keydown', this.handleKeyDown, true)
 
-    this.element.append(hero, dock, this.modalBackdrop)
+    this.element.append(hero, dock, this.credits.backdrop, this.intro.backdrop)
   }
 
   setVisible(visible: boolean): void {
     this.element.classList.toggle('is-hidden', !visible)
-    if (!visible && this.modalOpen) {
-      this.closeCredits(false)
+    if (!visible && this.activeModal) {
+      this.closeModal(false)
     }
   }
 
-  focusPrimaryAction(): void {
-    if (!this.element.classList.contains('is-hidden') && !this.modalOpen) {
-      this.playBtn.focus()
-    }
+  private openModal(modal: TitleModal, initialFocus: HTMLButtonElement): void {
+    if (this.activeModal) return
+    this.activeModal = modal
+    modal.opener.setAttribute('aria-expanded', 'true')
+    modal.backdrop.classList.remove('is-hidden')
+    initialFocus.focus()
   }
 
-  isCreditsOpen(): boolean {
-    return this.modalOpen
-  }
-
-  openCredits(): void {
-    if (this.modalOpen) {
-      return
-    }
-    this.modalOpen = true
-    this.creditsBtn.setAttribute('aria-expanded', 'true')
-    this.modalBackdrop.classList.remove('is-hidden')
-    this.modalCloseBtn.focus()
-  }
-
-  closeCredits(restoreFocus = true): void {
-    if (!this.modalOpen) {
-      return
-    }
-    this.modalOpen = false
-    this.creditsBtn.setAttribute('aria-expanded', 'false')
-    this.modalBackdrop.classList.add('is-hidden')
+  private closeModal(restoreFocus = true): void {
+    const modal = this.activeModal
+    if (!modal) return
+    this.activeModal = null
+    modal.opener.setAttribute('aria-expanded', 'false')
+    modal.backdrop.classList.add('is-hidden')
     if (restoreFocus && !this.element.classList.contains('is-hidden')) {
-      this.creditsBtn.focus()
+      modal.opener.focus()
     }
   }
 
   dispose(): void {
-    this.playBtn.removeEventListener('click', this.handlePlayClick)
+    this.playBtn.removeEventListener('click', this.openIntro)
+    this.startBtn.removeEventListener('click', this.handleStart)
     this.creditsBtn.removeEventListener('click', this.handleOpenCredits)
-    this.modalCloseBtn.removeEventListener('click', this.handleCloseCredits)
-    this.modalBackdrop.removeEventListener('click', this.handleBackdropClick)
+    for (const modal of [this.credits, this.intro]) {
+      modal.closeBtn.removeEventListener('click', this.handleClose)
+      modal.backdrop.removeEventListener('click', this.handleBackdropClick)
+    }
     window.removeEventListener('keydown', this.handleKeyDown, true)
   }
 
-  private trapFocus(event: KeyboardEvent): void {
-    const focusables = this.modalCard.querySelectorAll<HTMLElement>(
+  private trapFocus(event: KeyboardEvent, card: HTMLElement): void {
+    const focusables = card.querySelectorAll<HTMLElement>(
       'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
     )
     if (focusables.length === 0) {
@@ -192,27 +195,41 @@ function buildControlsStrip(): HTMLElement {
   return strip
 }
 
-function buildCreditsModal(): {
-  backdrop: HTMLElement
-  card: HTMLElement
-  closeBtn: HTMLButtonElement
-} {
+function buildModal(opener: HTMLButtonElement, id: string, heading: string): TitleModal {
+  opener.setAttribute('aria-haspopup', 'dialog')
+  opener.setAttribute('aria-expanded', 'false')
   const backdrop = createElement('div', 'mc-modal-backdrop is-hidden')
-  const card = createElement('div', 'mc-modal-card')
+  const card = createElement('div', `mc-modal-card ${id}-modal`)
   card.setAttribute('role', 'dialog')
   card.setAttribute('aria-modal', 'true')
-  card.setAttribute('aria-labelledby', 'mc-credits-title')
-  card.setAttribute('data-testid', 'credits-modal')
+  card.setAttribute('aria-labelledby', `mc-${id}-title`)
+  card.setAttribute('data-testid', `${id}-modal`)
 
   const header = createElement('div', 'mc-modal-header')
-  const title = createElement('h2', 'mc-modal-title', 'Credits & Licenses')
-  title.id = 'mc-credits-title'
+  const title = createElement('h2', 'mc-modal-title', heading)
+  title.id = `mc-${id}-title`
   const closeBtn = createElement('button', 'mc-modal-close', '×')
   closeBtn.type = 'button'
-  closeBtn.setAttribute('aria-label', 'Close credits dialog')
-  closeBtn.setAttribute('data-testid', 'btn-close-credits')
+  closeBtn.setAttribute('aria-label', `Close ${id} dialog`)
+  closeBtn.setAttribute('data-testid', `btn-close-${id}`)
   header.append(title, closeBtn)
+  card.append(header)
+  backdrop.append(card)
+  return { backdrop, card, closeBtn, opener }
+}
 
+function appendIntro(card: HTMLElement): HTMLButtonElement {
+  const tips = createElement('p', 'intro-tips', 'Memorize the tools. Track the crates. Pick 3 each round and avoid the bugs!')
+  tips.id = 'mc-intro-tips'
+  card.setAttribute('aria-describedby', tips.id)
+  const start = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'START')
+  start.type = 'button'
+  start.setAttribute('data-testid', 'btn-start')
+  card.append(tips, start)
+  return start
+}
+
+function appendCredits(card: HTMLElement): void {
   const brandSection = createElement('div', 'credits-section')
   brandSection.append(createElement('p', 'credits-section-label', 'Official Product Marks'))
   const brandLink = createElement('a', 'credits-brand-box')
@@ -250,7 +267,5 @@ function buildCreditsModal(): {
     createElement('p', 'credits-text', 'MIT License — MemoryCloud Contributors.'),
   )
 
-  card.append(header, brandSection, audioSection, licenseSection)
-  backdrop.append(card)
-  return { backdrop, card, closeBtn }
+  card.append(brandSection, audioSection, licenseSection)
 }

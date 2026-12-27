@@ -201,6 +201,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
     const key = event.key.toLowerCase()
 
     if (event.repeat) {
+      if (key === 'enter' && state.phase === 'title') event.preventDefault()
       return
     }
     if (key === 'm' && !isTyping) {
@@ -223,11 +224,9 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
       return
     }
     if (key === 'enter' && !isTyping) {
-      if (state.phase === 'title' && !titleScreen.isCreditsOpen()) {
+      if (state.phase === 'title' && !target?.closest('button, a')) {
         event.preventDefault()
-        audio.unlock()
-        session.startRun()
-        syncAll()
+        titleScreen.openIntro()
         return
       }
       if ((state.phase === 'victory' || state.phase === 'gameover') && !isTyping) {

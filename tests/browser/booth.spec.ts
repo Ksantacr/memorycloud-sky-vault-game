@@ -17,6 +17,7 @@ interface TelemetryState {
   readonly lives: number
   readonly maxLives: number
   readonly score: number
+  readonly elapsedMs: number
   readonly phaseRemainingMs: number
   readonly driftTempo: 'slow' | 'fast'
   readonly driftProgress: number
@@ -225,6 +226,39 @@ test.describe('MemoryCloud Booth Verification', () => {
     assertCleanTracker(tracker)
   })
 
+  test('Intro waits for confirmation and keeps the mobile HUD readable', async ({ page }) => {
+    const tracker = await setupOfflineAndErrorTracking(page)
+    await page.setViewportSize({ width: 360, height: 674 })
+    await page.goto('/?seed=42&testClock=1')
+    const play = page.getByTestId('btn-play')
+    await expect(play).toBeVisible()
+    await page.keyboard.down('Enter')
+    await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    const intro = page.getByRole('dialog', { name: 'Collect all 20 tools in record time!' })
+    await expect(intro).toBeVisible()
+    await expect(page.getByTestId('btn-start')).toBeFocused()
+    expect(await advanceMs(page, 5000)).toMatchObject({ phase: 'title', elapsedMs: 0 })
+    await page.keyboard.press('Escape')
+    await expect(play).toBeFocused()
+    await play.tap()
+    await page.keyboard.press('Enter')
+    await expect(intro).toBeHidden()
+    await advanceUntilPhase(page, 'drift')
+    await advanceMs(page, 1800)
+    const speech = await page.getByTestId('air9-speech').boundingBox()
+    const controls = await page.locator('.hud-right').boundingBox()
+    expect(speech!.x + speech!.width <= controls!.x || speech!.y + speech!.height <= controls!.y).toBe(true)
+    expect((await page.getByTestId('hud-lives').boundingBox())!.x).toBeGreaterThanOrEqual(0)
+    await advanceUntilPhase(page, 'pick')
+    const sfxCount = () =>
+      page.evaluate(() => window.__memoryCloudTelemetry!.getAudioDiagnostics().sfxPlayedCount)
+    const cuesBefore = await sfxCount()
+    await page.getByTestId('btn-overclock').tap()
+    expect(await sfxCount()).toBe(cuesBefore + 1)
+    assertCleanTracker(tracker)
+  })
+
   test('Full playable loop with raycast picks, X-Ray Scan, and Overclock', async ({ page }) => {
     test.setTimeout(90_000)
     const tracker = await setupOfflineAndErrorTracking(page)
@@ -232,6 +266,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     await expect(page.getByTestId('btn-play')).toBeVisible()
 
     await page.getByTestId('btn-play').click()
+    await page.getByTestId('btn-start').click()
     let state = await getState(page)
     expect(state.phase).toBe('reveal')
 
@@ -304,6 +339,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     // Route 1: Timer expiry -> gameover ('time-expired') with 20 SVG tiles
     await page.goto('http://127.0.0.1:4180/?seed=11&testClock=1')
     await page.getByTestId('btn-play').click()
+    await page.getByTestId('btn-start').click()
     let state = await advanceUntilPhase(page, 'pick')
     state = await advanceMs(page, state.phaseRemainingMs + 250)
 
@@ -357,6 +393,7 @@ test.describe('MemoryCloud Booth Verification', () => {
 
     await gamePage.goto('http://127.0.0.1:4180/?seed=7&testClock=1')
     await gamePage.getByTestId('btn-play').click()
+    await gamePage.getByTestId('btn-start').click()
 
     let state = await getState(gamePage)
     for (let waveGuard = 0; waveGuard < 14 && state.phase !== 'victory'; waveGuard += 1) {
@@ -418,6 +455,7 @@ test.describe('MemoryCloud Booth Verification', () => {
 
     await page.goto('http://127.0.0.1:4180/?seed=42&testClock=1')
     await page.getByTestId('btn-play').click()
+    await page.getByTestId('btn-start').click()
 
     const muteBtn = page.getByTestId('btn-mute')
     await expect(muteBtn).toBeVisible()
@@ -486,6 +524,7 @@ test.describe('MemoryCloud Booth Stress', () => {
 
       if (usePlayAgainReset) {
         await page.getByTestId('btn-play').click({ force: true })
+        await page.getByTestId('btn-start').click({ force: true })
       }
 
       // Fast-forward reveal + wrap + drift + pick into gameover
