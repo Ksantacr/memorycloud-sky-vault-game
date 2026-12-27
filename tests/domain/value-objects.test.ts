@@ -6,23 +6,19 @@ import { PlayerInitials } from '../../src/domain/value-objects/PlayerInitials'
 import { ScanCharge } from '../../src/domain/value-objects/ScanCharge'
 
 describe('Lives', () => {
-  it('starts at 2, caps at 3, guards Overclock at 2+, and depletes at 0', () => {
+  it('starts with 3 lives and loses one per hit without going below zero', () => {
     const initial = Lives.initial()
-    expect(initial.value).toBe(2)
+    expect(initial.value).toBe(3)
     expect(initial.max).toBe(3)
-    expect(initial.canOverclock()).toBe(true)
     expect(initial.isDepleted()).toBe(false)
 
-    const healed = initial.gainOne()
-    expect(healed.value).toBe(3)
-    expect(healed.gainOne().value).toBe(3)
-
     const wounded = initial.loseOne()
-    expect(wounded.value).toBe(1)
-    expect(wounded.canOverclock()).toBe(false)
+    expect(wounded.value).toBe(2)
     expect(wounded.isDepleted()).toBe(false)
 
-    const empty = wounded.loseOne()
+    const lastLife = wounded.loseOne()
+    expect(lastLife.value).toBe(1)
+    const empty = lastLife.loseOne()
     expect(empty.value).toBe(0)
     expect(empty.isDepleted()).toBe(true)
     expect(empty.loseOne().value).toBe(0)

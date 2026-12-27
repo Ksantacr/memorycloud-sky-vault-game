@@ -4,7 +4,6 @@ const POINTS_BY_KIND: Record<CrateKind, number> = {
   collectible: 200,
   coin: 100,
   time: 75,
-  life: 75,
   bug: 0,
 }
 

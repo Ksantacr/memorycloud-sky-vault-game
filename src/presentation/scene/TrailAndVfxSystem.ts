@@ -89,7 +89,6 @@ interface ConfettiPiece {
 const KIND_COLORS: Readonly<Record<CrateKind, string>> = {
   collectible: '#40F0FF',
   coin: '#FFD24C',
-  life: '#FF477E',
   time: '#33F5E6',
   bug: '#FF1A66',
 }

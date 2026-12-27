@@ -4,6 +4,7 @@ import { JETBRAINS_BRAND_LOGO_URL } from '../../infrastructure/assets/jetbrainsI
 import { createElement, formatDuration, formatRank, formatScore, isActivePhase } from './format'
 
 export interface SpectatorBoardOptions {
+  readonly soundControl: HTMLButtonElement
   readonly initialEntries: readonly LeaderboardEntry[]
   readonly broadcast: BoardBroadcastPort
 }
@@ -41,9 +42,11 @@ export class SpectatorBoardView {
     )
     const metaRow = createElement('div', 'board-meta-row')
     metaRow.append(createElement('span', 'board-sync-pill', 'OFFLINE LOCAL SYNC'))
+    metaRow.append(options.soundControl)
     titleGroup.append(metaRow)
 
     const backLink = createElement('a', 'mc-btn mc-btn-primary board-back-link', '← Back to Play')
+    backLink.dataset.backPlay = ''
     backLink.href = './'
     backLink.setAttribute('data-testid', 'link-back-play')
 

@@ -4,6 +4,7 @@ import { getJetBrainsLogoUrl } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement, formatDuration, formatRank, formatScore, sanitizeInitials } from './format'
 
 export interface VaultEndScreenCallbacks {
+  readonly onHome: () => void
   readonly onPlayAgain: () => void
   readonly onSaveInitials: (initials: string) => void
   readonly onPauseReset: (paused: boolean) => void
@@ -125,7 +126,13 @@ export class VaultEndScreen {
 
     this.resetTimerEl = createElement('span', 'vault-reset-timer', '')
     this.resetTimerEl.setAttribute('data-testid', 'booth-reset-timer')
-    actions.append(this.playAgainBtn, this.resetTimerEl)
+    const home = createElement('button', 'mc-btn mc-btn-primary', 'Back to start')
+    home.type = 'button'
+    home.setAttribute('data-testid', 'btn-home')
+    home.addEventListener('click', callbacks.onHome)
+    const buttons = createElement('div', 'vault-buttons')
+    buttons.append(this.playAgainBtn, home)
+    actions.append(buttons, this.resetTimerEl)
 
     this.vaultCard.append(header, grid, telemetry, actions)
 

@@ -1,6 +1,5 @@
-const INITIAL_LIVES = 2
+const INITIAL_LIVES = 3
 const MAX_LIVES = 3
-const MIN_OVERCLOCK_LIVES = 2
 
 export class Lives {
   private readonly _value: number
@@ -24,23 +23,8 @@ export class Lives {
     return new Lives(this._value - 1)
   }
 
-  gainOne(): Lives {
-    if (this._value >= MAX_LIVES) {
-      return this
-    }
-    return new Lives(this._value + 1)
-  }
-
-  canOverclock(): boolean {
-    return this._value >= MIN_OVERCLOCK_LIVES
-  }
-
   isDepleted(): boolean {
     return this._value === 0
-  }
-
-  isWounded(): boolean {
-    return this._value < MAX_LIVES
   }
 
   get value(): number {

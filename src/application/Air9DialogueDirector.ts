@@ -136,8 +136,6 @@ export class Air9DialogueDirector {
         return event.source === 'scan'
           ? speech('Scanning vault — look inside!', 'scanning', PRIORITY_HIGH)
           : null
-      case 'overclock-activated':
-        return speech('Overclocked! Scan + 3s!', 'alarmed', PRIORITY_CRITICAL)
       case 'bug-hit':
         return this.forBugHit(event.livesRemaining)
       case 'wave-cleared':
@@ -173,14 +171,11 @@ export class Air9DialogueDirector {
   }
 
   private forCratePicked(
-    kind: 'collectible' | 'coin' | 'time' | 'life' | 'bug',
+    kind: 'collectible' | 'coin' | 'time' | 'bug',
     toolId?: JetBrainsToolId,
   ): SpeechCandidate | null {
     if (kind === 'time') {
       return speech('+Time locked! Next wave boosted.', 'happy', PRIORITY_NORMAL)
-    }
-    if (kind === 'life') {
-      return speech('Heart restored! Back in fight.', 'happy', PRIORITY_NORMAL)
     }
     if (kind !== 'collectible') {
       return null

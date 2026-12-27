@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 interface TelemetryCrate {
   readonly id: string
   readonly content: {
-    readonly kind: 'collectible' | 'coin' | 'time' | 'life' | 'bug'
+    readonly kind: 'collectible' | 'coin' | 'time' | 'bug'
     readonly toolId?: string
   }
   readonly isOpen: boolean
@@ -24,7 +24,6 @@ interface TelemetryState {
   readonly xRayCharges: number
   readonly xRayRemainingMs: number
   readonly canActivateXRay: boolean
-  readonly canOverclock: boolean
   readonly rescuedToolIds: readonly string[]
   readonly totalTools: number
   readonly collectionPercent: number
@@ -188,7 +187,6 @@ function prioritizeSafeCrates(crates: readonly TelemetryCrate[]): TelemetryCrate
   const priority: Record<string, number> = {
     collectible: 0,
     coin: 1,
-    life: 2,
     time: 3,
     bug: 99,
   }
@@ -240,7 +238,8 @@ test.describe('MemoryCloud Booth Verification', () => {
     const introGuide = page.getByTestId('intro-guide')
     await expect(introGuide).toBeVisible()
     await expect(introGuide).toContainText('JetBrains')
-    await expect(introGuide).toContainText('Life')
+    await expect(introGuide).toContainText('Avoid the red bug')
+    await expect(introGuide).not.toContainText('Life Crate')
     await expect(introGuide).toContainText('Time')
     await expect(introGuide).toContainText('SPACE')
     await expect(introGuide).toContainText('-1 LIFE')
@@ -262,15 +261,23 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(speech!.x + speech!.width <= controls!.x || speech!.y + speech!.height <= controls!.y).toBe(true)
     expect((await page.getByTestId('hud-lives').boundingBox())!.x).toBeGreaterThanOrEqual(0)
     await advanceUntilPhase(page, 'pick')
-    const sfxCount = () =>
-      page.evaluate(() => window.__memoryCloudTelemetry!.getAudioDiagnostics().sfxPlayedCount)
-    const cuesBefore = await sfxCount()
-    await page.getByTestId('btn-overclock').tap()
-    expect(await sfxCount()).toBe(cuesBefore + 1)
+    const help = page.getByTestId('btn-tutorial')
+    await help.tap()
+    await expect(intro).toBeVisible()
+    await expect(startBtn).toHaveText('RESUME')
+    const paused = await getState(page)
+    expect(paused.lives).toBe(3)
+    await page.keyboard.press('e')
+    expect(await advanceMs(page, 20000)).toEqual(paused)
+    await page.keyboard.press('Escape')
+    await expect(help).toBeFocused()
+    await help.tap()
+    await startBtn.tap()
+    expect((await advanceMs(page, 300)).phaseRemainingMs).toBeLessThan(paused.phaseRemainingMs)
     assertCleanTracker(tracker)
   })
 
-  test('Full playable loop with raycast picks, X-Ray Scan, and Overclock', async ({ page }) => {
+  test('Full playable loop with raycast picks and X-Ray Scan', async ({ page }) => {
     test.setTimeout(90_000)
     const tracker = await setupOfflineAndErrorTracking(page)
     await page.goto('http://127.0.0.1:4180/?seed=42&testClock=1')
@@ -305,11 +312,12 @@ test.describe('MemoryCloud Booth Verification', () => {
 
       state = await getState(page)
       expect(state.phase).toBe('wave-clear')
+      await expect(page.getByTestId('hud-phase')).toContainText(`Wave ${wave + 1} starting soon`)
       state = await advanceUntilPhase(page, 'reveal')
       expect(state.wave).toBe(wave + 1)
     }
 
-    // Wave 4: activate X-Ray Scan via btn-xray, then test Overclock
+    // Wave 4: activate the earned scan.
     state = await advanceUntilPhase(page, 'pick')
     expect(state.canActivateXRay).toBe(true)
     const xRayBtn = page.getByTestId('btn-xray')
@@ -320,25 +328,11 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(state.xRayRemainingMs).toBeGreaterThan(0)
     expect(state.xRayCharges).toBe(0)
 
-    // Let X-Ray Scan expire cleanly before testing Overclock
+    // Let X-Ray Scan expire.
     state = await advanceMs(page, 1650)
     expect(state.xRayRemainingMs).toBe(0)
 
-    const overclockBtn = page.getByTestId('btn-overclock')
-    await expect(overclockBtn).toBeEnabled()
-    const livesBefore = state.lives
-    const t0 = Date.now()
-    const remainingBefore = (await getState(page)).phaseRemainingMs
-    await overclockBtn.click()
-    const wallElapsed = Date.now() - t0
-
-    state = await getState(page)
-    expect(state.lives).toBe(livesBefore - 1)
-    expect(state.lives).toBe(1)
-    expect(state.phaseRemainingMs).toBeGreaterThan(remainingBefore)
-    expect(state.phaseRemainingMs).toBeGreaterThanOrEqual(remainingBefore + 3000 - wallElapsed - 150)
-    expect(state.xRayRemainingMs).toBeGreaterThan(0)
-    await expect(overclockBtn).toBeDisabled()
+    await expect(page.getByTestId('btn-overclock')).toHaveCount(0)
 
     assertCleanTracker(tracker)
   })
@@ -386,6 +380,10 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(state.lives).toBe(0)
     expect(state.phase).toBe('gameover')
     expect(state.endReason).toBe('lives-depleted')
+    await page.getByTestId('btn-home').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('btn-play')).toBeVisible()
+    expect(await getState(page)).toMatchObject({ phase: 'title', lives: 3 })
 
     assertCleanTracker(tracker)
   })
@@ -401,8 +399,16 @@ test.describe('MemoryCloud Booth Verification', () => {
 
     await boardPage.goto('http://127.0.0.1:4180/?view=board')
     await expect(boardPage.getByTestId('spectator-board')).toBeVisible()
+    await expect(boardPage.locator('audio')).toHaveCount(0)
+    await expect(boardPage.getByTestId('btn-mute')).toBeVisible()
 
     await gamePage.goto('http://127.0.0.1:4180/?seed=7&testClock=1')
+    await gamePage.getByTestId('link-board').click()
+    await expect(gamePage.getByTestId('btn-mute')).toContainText('SOUND ON')
+    await gamePage.getByTestId('btn-mute').click()
+    await gamePage.getByTestId('link-back-play').click()
+    await expect(gamePage.getByTestId('btn-mute')).toHaveAttribute('data-sound-state', 'muted')
+    await gamePage.keyboard.press('m')
     await gamePage.getByTestId('btn-play').click()
     await gamePage.getByTestId('btn-start').click()
 

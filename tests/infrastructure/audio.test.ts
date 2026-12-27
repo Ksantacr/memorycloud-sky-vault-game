@@ -183,6 +183,14 @@ describe('HybridAudioEngine', () => {
     expect(fake.getSources()).toHaveLength(1)
     expect(fake.getSources()[0]?.start).toHaveBeenCalledTimes(1)
 
+    engine.playMenuMusic('board')
+    expect(engine.getDiagnostics().currentTrack).toBe('victory')
+    expect(fake.getSources()).toHaveLength(2)
+    engine.playMenuMusic('title')
+    expect(engine.getDiagnostics().currentTrack).toBe('title')
+    expect(fake.getSources()).toHaveLength(3)
+    expect(fetch).toHaveBeenCalledTimes(3)
+
     engine.dispose()
     expect(fake.listenerCount()).toBe(0)
   })

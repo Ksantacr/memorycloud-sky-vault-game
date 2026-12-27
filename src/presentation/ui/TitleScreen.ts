@@ -1,3 +1,4 @@
+import { BUG_SVG } from '../BugIcon'
 import { JETBRAINS_BRAND_LOGO_URL, getJetBrainsLogoUrl } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement } from './format'
 
@@ -21,12 +22,29 @@ export class TitleScreen {
   private readonly credits: TitleModal
   private readonly intro: TitleModal
   private readonly startBtn: HTMLButtonElement
+  private helpButton: HTMLButtonElement | null = null
   private activeModal: TitleModal | null = null
 
   private readonly handleStart = (): void => {
     if (this.activeModal !== this.intro) return
+    if (this.isPaused) return this.closeModal()
     this.closeModal(false)
     this.callbacks.onPlay()
+  }
+
+  get tutorialBackdrop(): HTMLElement {
+    return this.intro.backdrop
+  }
+
+  get isPaused(): boolean {
+    return this.helpButton !== null
+  }
+
+  showTutorial(button: HTMLButtonElement): void {
+    if (this.activeModal) return
+    this.helpButton = button
+    this.startBtn.textContent = 'RESUME'
+    this.openModal(this.intro, this.startBtn)
   }
 
   readonly openIntro = (): void => {
@@ -92,6 +110,7 @@ export class TitleScreen {
     this.playBtn.addEventListener('click', this.openIntro)
 
     const boardLink = createElement('a', 'title-secondary-link', 'Spectator Board')
+    boardLink.dataset.openBoard = ''
     boardLink.href = '?view=board'
     boardLink.setAttribute('data-testid', 'link-board')
 
@@ -116,12 +135,12 @@ export class TitleScreen {
     }
     window.addEventListener('keydown', this.handleKeyDown, true)
 
-    this.element.append(hero, dock, this.credits.backdrop, this.intro.backdrop)
+    this.element.append(hero, dock, this.credits.backdrop)
   }
 
   setVisible(visible: boolean): void {
     this.element.classList.toggle('is-hidden', !visible)
-    if (!visible && this.activeModal) {
+    if (!visible && this.activeModal && !this.isPaused) {
       this.closeModal(false)
     }
   }
@@ -129,7 +148,8 @@ export class TitleScreen {
   private openModal(modal: TitleModal, initialFocus: HTMLButtonElement): void {
     if (this.activeModal) return
     this.activeModal = modal
-    modal.opener.setAttribute('aria-expanded', 'true')
+    const opener = this.helpButton ?? modal.opener
+    opener.setAttribute('aria-expanded', 'true')
     modal.backdrop.classList.remove('is-hidden')
     initialFocus.focus()
   }
@@ -138,8 +158,15 @@ export class TitleScreen {
     const modal = this.activeModal
     if (!modal) return
     this.activeModal = null
-    modal.opener.setAttribute('aria-expanded', 'false')
+    const opener = this.helpButton ?? modal.opener
+    opener.setAttribute('aria-expanded', 'false')
     modal.backdrop.classList.add('is-hidden')
+    if (this.helpButton) {
+      this.helpButton.focus()
+      this.helpButton = null
+      this.startBtn.textContent = 'START'
+      return
+    }
     if (restoreFocus && !this.element.classList.contains('is-hidden')) {
       modal.opener.focus()
     }
@@ -183,7 +210,6 @@ function buildControlsStrip(): HTMLElement {
   const items = [
     'Click / Tap 3 Crates',
     'Space: X-Ray Scan',
-    'E: Overclock (-1♥)',
     'M: Sound On/Off',
   ]
   items.forEach((label, index) => {
@@ -218,13 +244,6 @@ function buildModal(opener: HTMLButtonElement, id: string, heading: string): Tit
   return { backdrop, card, closeBtn, opener }
 }
 
-const GUIDE_LIFE_SVG = `
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path d="M12 20.8 C10.6 19.6 3.5 14.1 3.5 8.8 C3.5 5.8 5.8 3.5 8.5 3.5 C10.2 3.5 11.4 4.3 12 5.5 C12.6 4.3 13.8 3.5 15.5 3.5 C18.2 3.5 20.5 5.8 20.5 8.8 C20.5 14.1 13.4 19.6 12 20.8 Z"
-      fill="#FF477E" stroke="#FFFFFF" stroke-width="1.4" />
-  </svg>
-`
-
 const GUIDE_TIME_SVG = `
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
     <rect x="6" y="3" width="12" height="2.4" rx="1.2" fill="#0B7FA8" />
@@ -239,15 +258,6 @@ const GUIDE_COIN_SVG = `
     <circle cx="12" cy="12" r="9.2" fill="#FFD24C" stroke="#D98A06" stroke-width="2" />
     <circle cx="12" cy="12" r="6.2" fill="none" stroke="#FFF6C9" stroke-width="1.3" />
     <path d="M12 8.2 L13.1 10.6 L15.7 10.9 L13.8 12.7 L14.3 15.3 L12 14 L9.7 15.3 L10.2 12.7 L8.3 10.9 L10.9 10.6 Z" fill="#FFF8D4" />
-  </svg>
-`
-
-const GUIDE_BUG_SVG = `
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <rect x="5" y="5" width="14" height="14" rx="3.2" fill="#1E182B" stroke="#FF2A7A" stroke-width="2" />
-    <path d="M8.5 9.5 L15.5 14.5 M15.5 9.5 L8.5 14.5" stroke="#FF4D94" stroke-width="2.2" stroke-linecap="round" />
-    <circle cx="6.2" cy="6.5" r="1.4" fill="#FF2A7A" />
-    <circle cx="17.8" cy="17.5" r="1.4" fill="#FF2A7A" />
   </svg>
 `
 
@@ -293,24 +303,17 @@ function buildIntroGuide(): HTMLElement {
   const items: readonly IntroGuideItemSpec[] = [
     {
       tone: 'good',
-      badge: 'GOOD',
+      badge: 'COLLECT',
       buildIcon: createLogoIconTile,
       buildTitle: () => createElement('strong', 'intro-guide-title', 'JetBrains Badges'),
       description: 'Collect all 20 tools to restore the vault',
     },
     {
       tone: 'good',
-      badge: '+1 LIFE',
-      buildIcon: () => createSvgIconTile(GUIDE_LIFE_SVG),
-      buildTitle: () => createElement('strong', 'intro-guide-title', 'Life Crate'),
-      description: 'Restores a lost heart (up to 3)',
-    },
-    {
-      tone: 'good',
       badge: '+3s',
       buildIcon: () => createSvgIconTile(GUIDE_TIME_SVG),
       buildTitle: () => createElement('strong', 'intro-guide-title', 'Time Crate'),
-      description: 'Adds extra pick time and next-round cushion',
+      description: 'Pick this for more time',
     },
     {
       tone: 'power',
@@ -321,14 +324,14 @@ function buildIntroGuide(): HTMLElement {
         title.append('3 Coins + ', createElement('kbd', 'intro-kbd', 'SPACE'))
         return title
       },
-      description: 'See inside closed crates with X-Ray Scan',
+      description: 'Tap X-Ray or press Space to see inside crates',
     },
     {
       tone: 'danger',
       badge: '-1 LIFE',
-      buildIcon: () => createSvgIconTile(GUIDE_BUG_SVG),
-      buildTitle: () => createElement('strong', 'intro-guide-title', 'Bug Crate'),
-      description: 'Avoid! Picking a bug costs 1 life',
+      buildIcon: () => createSvgIconTile(BUG_SVG),
+      buildTitle: () => createElement('strong', 'intro-guide-title', 'Avoid the red bug'),
+      description: 'You have 3 lives. Lost lives cannot be restored.',
     },
   ]
 

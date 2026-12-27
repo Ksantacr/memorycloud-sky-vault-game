@@ -95,6 +95,12 @@ export class HybridAudioEngine implements AudioPort {
     this.resumeContextSafely(this.context)
   }
 
+  playMenuMusic(screen: 'title' | 'board'): void {
+    this.inGameOverMellow = false
+    this.transitionToTrack(screen === 'board' ? 'victory' : 'title')
+    this.unlock()
+  }
+
   setMuted(muted: boolean): void {
     this.muted = muted
     this.syncMasterGain()
@@ -157,9 +163,6 @@ export class HybridAudioEngine implements AudioPort {
         break
       case 'xray-activated':
         if (event.source === 'scan') this.playXRayActivated()
-        break
-      case 'overclock-activated':
-        this.playOverclockActivated()
         break
       case 'bug-hit':
         this.playBugHit()
@@ -723,9 +726,6 @@ export class HybridAudioEngine implements AudioPort {
       case 'time':
         this.playTimeChime()
         break
-      case 'life':
-        this.playLifePulse()
-        break
       case 'bug':
         break
     }
@@ -818,26 +818,6 @@ export class HybridAudioEngine implements AudioPort {
     })
   }
 
-  private playLifePulse(): void {
-    if (this.context === null) {
-      return
-    }
-    this.recordSfxPlay()
-    const now = this.context.currentTime
-    const chord: readonly number[] = [392, 493.88, 587.33, 783.99]
-
-    chord.forEach((freq, idx) => {
-      this.startTone({
-        type: idx === 0 ? 'sine' : 'triangle',
-        startFreq: freq,
-        startTime: now + idx * 0.045,
-        duration: 0.36,
-        peakGain: idx === 0 ? 0.16 : 0.1,
-        attack: 0.015,
-      })
-    })
-  }
-
   private playXRayChargeReady(): void {
     if (!this.canPlaySfx() || this.context === null) {
       return
@@ -907,48 +887,6 @@ export class HybridAudioEngine implements AudioPort {
       endFreq: 2900,
       q: 4,
       peakGain: 0.12,
-    })
-  }
-
-  private playOverclockActivated(): void {
-    if (!this.canPlaySfx() || this.context === null || this.sfxCompressor === null) {
-      return
-    }
-    this.recordSfxPlay()
-    this.duckMusic(-3, 0.4)
-    const now = this.context.currentTime
-
-    const surgeFilter = this.context.createBiquadFilter()
-    surgeFilter.type = 'lowpass'
-    surgeFilter.Q.value = 5
-    surgeFilter.frequency.setValueAtTime(180, now)
-    surgeFilter.frequency.exponentialRampToValueAtTime(3200, now + 0.28)
-    surgeFilter.connect(this.sfxCompressor)
-
-    this.startTone({
-      type: 'sawtooth',
-      startFreq: 140,
-      endFreq: 560,
-      startTime: now,
-      duration: 0.34,
-      peakGain: 0.19,
-      attack: 0.012,
-      destination: surgeFilter,
-      onEnded: () => surgeFilter.disconnect(),
-    })
-    this.startTone({
-      type: 'sine',
-      startFreq: 1046.5,
-      startTime: now + 0.12,
-      duration: 0.28,
-      peakGain: 0.13,
-    })
-    this.startTone({
-      type: 'triangle',
-      startFreq: 1567.98,
-      startTime: now + 0.15,
-      duration: 0.28,
-      peakGain: 0.1,
     })
   }
 

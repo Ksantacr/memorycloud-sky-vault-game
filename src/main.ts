@@ -1,3 +1,4 @@
+import { SoundButton } from './presentation/ui/SoundButton'
 import { MemoryCloudSession, createSeededRandom } from './application/MemoryCloudSession'
 import type { RandomPort } from './application/ports'
 import type {
@@ -40,7 +41,7 @@ const SHOWCASE_CRATES: readonly CrateViewDto[] = [
   buildShowcaseCrate('showcase-air', { kind: 'collectible', toolId: 'jetbrains-air' }, 2.15, -0.85, true),
   buildShowcaseCrate('showcase-coin', { kind: 'coin' }, -1.25, 1.35, true),
   buildShowcaseCrate('showcase-time', { kind: 'time' }, 1.25, 1.35, true),
-  buildShowcaseCrate('showcase-bug', { kind: 'bug' }, 0.0, 0.35, false),
+  buildShowcaseCrate('showcase-bug', { kind: 'bug' }, 0.0, 0.35, true),
 ]
 
 function buildShowcaseCrate(
@@ -73,10 +74,23 @@ function createRandomSource(params: URLSearchParams): RandomPort {
   return createSeededRandom(parsed)
 }
 
-function mountSpectatorMode(root: HTMLElement): () => void {
+function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => void {
   const repository = new LocalLeaderboardRepository()
   const broadcast = new BroadcastChannelSync()
+  const toggle = (): void => {
+    audio.toggleMute()
+    sound.update(audio.getUiState())
+  }
+  const sound = new SoundButton(toggle)
+  const onKey = (event: KeyboardEvent): void => {
+    if (!event.repeat && event.key.toLowerCase() === 'm') toggle()
+  }
+  window.addEventListener('keydown', onKey)
+  const refreshSound = (): void => sound.update(audio.getUiState())
+  refreshSound()
+  const soundTimer = window.setInterval(refreshSound, 250)
   const board = new SpectatorBoardView({
+    soundControl: sound.element,
     initialEntries: repository.load(),
     broadcast,
   })
@@ -90,12 +104,15 @@ function mountSpectatorMode(root: HTMLElement): () => void {
 
   return () => {
     window.removeEventListener('storage', handleStorage)
+    window.clearInterval(soundTimer)
+    window.removeEventListener('keydown', onKey)
+    sound.dispose()
     board.dispose()
     broadcast.dispose()
   }
 }
 
-function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
+function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: HybridAudioEngine): () => void {
   const sceneRoot = document.createElement('div')
   sceneRoot.id = 'scene-root'
   const uiRoot = document.createElement('div')
@@ -104,8 +121,6 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
 
   const repository = new LocalLeaderboardRepository()
   const broadcast = new BroadcastChannelSync()
-  const audio = new HybridAudioEngine()
-  audio.unlock()
   const session = new MemoryCloudSession({
     random: createRandomSource(params),
     leaderboardRepository: repository,
@@ -115,6 +130,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
   const scene = new SkyVaultScene(sceneRoot, {
     onPickCrate: (crateId) => {
       audio.unlock()
+      if (titleScreen.isPaused) return
       session.pickCrate(crateId)
       syncAll()
     },
@@ -123,14 +139,11 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
   const hud = new HudOverlay({
     onXRay: () => {
       audio.unlock()
+      if (titleScreen.isPaused) return
       session.activateXRayScan()
       syncAll()
     },
-    onOverclock: () => {
-      audio.unlock()
-      session.activateOverclock()
-      syncAll()
-    },
+    onTutorial: (button) => titleScreen.showTutorial(button),
     onToggleMute: () => {
       audio.toggleMute()
       syncAll()
@@ -146,6 +159,10 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
   })
 
   const endScreen = new VaultEndScreen({
+    onHome: () => {
+      session.resetToTitle()
+      syncAll()
+    },
     onPlayAgain: () => {
       audio.unlock()
       session.startRun()
@@ -162,7 +179,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
     },
   })
 
-  uiRoot.append(hud.element, titleScreen.element, endScreen.element)
+  uiRoot.append(hud.element, titleScreen.element, endScreen.element, titleScreen.tutorialBackdrop)
 
   const syncAll = (): void => {
     const state = session.getViewState()
@@ -244,16 +261,11 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
       syncAll()
       return
     }
+    if (titleScreen.isPaused || (key === 'enter' && target?.closest('button, a'))) return
     if (event.code === 'Space' && !isTyping && state.canActivateXRay) {
       event.preventDefault()
       audio.unlock()
       session.activateXRayScan()
-      syncAll()
-      return
-    }
-    if (key === 'e' && !isTyping && state.canOverclock) {
-      audio.unlock()
-      session.activateOverclock()
       syncAll()
       return
     }
@@ -289,6 +301,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
     ...(testClockEnabled
       ? {
           advanceMs: (ms: number) => {
+            if (titleScreen.isPaused) return
             session.advanceDeterministic(ms)
             syncAll()
             scene.render(Math.min(ms / 1000, 0.05))
@@ -311,9 +324,11 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
     const rawDtMs = Math.max(0, Math.min(now - lastTimestamp, 100))
     lastTimestamp = now
 
-    session.step(rawDtMs)
-    syncAll()
-    scene.render(rawDtMs / 1000)
+    if (!titleScreen.isPaused) {
+      session.step(rawDtMs)
+      syncAll()
+      scene.render(rawDtMs / 1000)
+    }
 
     rafId = window.requestAnimationFrame(loop)
   }
@@ -332,7 +347,6 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams): () => void {
     titleScreen.dispose()
     endScreen.dispose()
     scene.dispose()
-    audio.dispose()
     broadcast.dispose()
   }
 }
@@ -342,10 +356,35 @@ if (appRoot === null) {
   throw new Error('Root element #app was not found in index.html')
 }
 
-const queryParams = new URLSearchParams(window.location.search)
-const teardown =
-  queryParams.get('view') === 'board'
-    ? mountSpectatorMode(appRoot)
-    : mountGameMode(appRoot, queryParams)
+// Keep decoded tracks and the mute setting alive across same-tab menu navigation.
+const audio = new HybridAudioEngine()
+let unmount: (() => void) | undefined
 
-window.addEventListener('beforeunload', teardown, { once: true })
+function showScreen(root: HTMLElement): void {
+  const params = new URLSearchParams(window.location.search)
+  const board = params.get('view') === 'board'
+  audio.playMenuMusic(board ? 'board' : 'title')
+  unmount?.()
+  root.replaceChildren()
+  unmount = board ? mountSpectatorMode(root, audio) : mountGameMode(root, params, audio)
+}
+
+appRoot.addEventListener('click', (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  if (!(event.target instanceof Element)) return
+  const link = event.target.closest('a[data-open-board], a[data-back-play]')
+  if (!link) return
+  event.preventDefault()
+  const url = new URL(window.location.href)
+  const toBoard = link.hasAttribute('data-open-board')
+  url.searchParams.delete('view')
+  if (toBoard) url.searchParams.set('view', 'board')
+  history.pushState(null, '', url)
+  showScreen(appRoot)
+})
+window.addEventListener('popstate', () => showScreen(appRoot))
+window.addEventListener('beforeunload', () => {
+  unmount?.()
+  audio.dispose()
+}, { once: true })
+showScreen(appRoot)

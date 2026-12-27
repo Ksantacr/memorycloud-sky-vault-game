@@ -43,10 +43,8 @@ const FIXED_STEP_MS = 10
 const MAX_FRAME_DELTA_MS = 100
 const BOOTH_AUTO_RESET_MS = 20_000
 const XRAY_SCAN_DURATION_MS = 1500
-const OVERCLOCK_SCAN_DURATION_MS = 2000
 const TIME_PICKUP_IMMEDIATE_MS = 3000
 const TIME_PICKUP_CUSHION_MS = 2000
-const OVERCLOCK_BONUS_MS = 3000
 const FINAL_STRETCH_THRESHOLD = 17
 const COUNTDOWN_ALERT_SECONDS = 3
 
@@ -195,30 +193,6 @@ export class MemoryCloudSession implements SessionContext {
     return true
   }
 
-  activateOverclock(): boolean {
-    if (!this.canOverclock()) {
-      return false
-    }
-    this._lives = this._lives.loseOne()
-    this._xRayRemainingMs = Math.max(this._xRayRemainingMs, OVERCLOCK_SCAN_DURATION_MS)
-    this._crates = this._crates.revealAll(true)
-    this._pickClock = this._pickClock.addImmediateAndCushion(OVERCLOCK_BONUS_MS, 0)
-    this._phaseRemainingMs = this._pickClock.remainingMs
-    this.syncCountdownAlertReset()
-    this.emit({
-      type: 'overclock-activated',
-      livesRemaining: this._lives.value,
-      bonusMs: OVERCLOCK_BONUS_MS,
-    })
-    this.emit({
-      type: 'xray-activated',
-      durationMs: OVERCLOCK_SCAN_DURATION_MS,
-      source: 'overclock',
-    })
-    this.publishLiveStatus()
-    return true
-  }
-
   saveLeaderboardEntry(rawInitials: string): LeaderboardEntry | null {
     const isFinished = this._phase === 'victory' || this._phase === 'gameover'
     if (!isFinished || this._entrySavedForRun) {
@@ -276,7 +250,6 @@ export class MemoryCloudSession implements SessionContext {
       coinsPerXRayCharge: this._scanCharge.coinsPerCharge,
       xRayRemainingMs: this._xRayRemainingMs,
       canActivateXRay: this.canActivateXRay(),
-      canOverclock: this.canOverclock(),
       rescuedToolIds: this._vault.rescuedIds(),
       totalTools: this._vault.totalCount(),
       collectionPercent: this._vault.completionPercent(),
@@ -417,7 +390,7 @@ export class MemoryCloudSession implements SessionContext {
   }
 
   private beginWave(isFirstWave: boolean): void {
-    const plan = this._planner.plan(this._wave, this._vault, this._lives, this._random)
+    const plan = this._planner.plan(this._wave, this._vault, this._random)
     this._currentPlan = plan
     this._crates = plan.crates
     this._driftElapsedMs = 0
@@ -486,9 +459,6 @@ export class MemoryCloudSession implements SessionContext {
       )
       this._phaseRemainingMs = this._pickClock.remainingMs
       this.syncCountdownAlertReset()
-    }
-    if (content.kind === 'life') {
-      this._lives = this._lives.gainOne()
     }
     if (content.kind === 'bug') {
       this._lives = this._lives.loseOne()
@@ -606,10 +576,6 @@ export class MemoryCloudSession implements SessionContext {
   private canActivateXRay(): boolean {
     const allowedPhase = this._phase === 'pick' || this._phase === 'drift'
     return allowedPhase && this._scanCharge.isReady() && this._xRayRemainingMs <= 0
-  }
-
-  private canOverclock(): boolean {
-    return this._phase === 'pick' && this._lives.canOverclock()
   }
 
   private resetRunState(): void {

@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { getToolMeta } from '../../domain/catalog/JetBrainsCatalog'
 import type { CrateContent, CrateKind, CrateViewDto, GamePhaseName, JetBrainsToolId } from '../../domain/types'
 import { loadLogoCanvasTexture } from '../../infrastructure/assets/jetbrainsIcons'
+import { BUG_SVG } from '../BugIcon'
 
 const BODY_WIDTH = 0.78
 const BODY_HEIGHT = 0.42
@@ -110,15 +111,12 @@ interface SharedResources {
   readonly coinDiskGeo: THREE.CylinderGeometry
   readonly coinRimGeo: THREE.TorusGeometry
   readonly coinStarGeo: THREE.ExtrudeGeometry
-  readonly heartGeo: THREE.ExtrudeGeometry
   readonly hourglassBulbGeo: THREE.LatheGeometry
   readonly hourglassSandGeo: THREE.ConeGeometry
   readonly hourglassCapGeo: THREE.CylinderGeometry
   readonly hourglassRingGeo: THREE.TorusGeometry
   readonly hourglassStrutGeo: THREE.CylinderGeometry
-  readonly bugChunkGeo: RoundedBoxGeometry
-  readonly bugCoreGeo: THREE.OctahedronGeometry
-  readonly bugShardGeo: THREE.BoxGeometry
+  readonly bugIconGeo: THREE.PlaneGeometry
 
   readonly pearlMat: THREE.MeshStandardMaterial
   readonly slateMat: THREE.MeshStandardMaterial
@@ -133,22 +131,17 @@ interface SharedResources {
   readonly scanFrameMat: THREE.LineBasicMaterial
   readonly scanBeamMat: THREE.MeshBasicMaterial
   readonly goldMat: THREE.MeshStandardMaterial
-  readonly rubyMat: THREE.MeshStandardMaterial
   readonly hourglassGlassMat: THREE.MeshPhysicalMaterial
   readonly hourglassSandMat: THREE.MeshStandardMaterial
   readonly hourglassCapMat: THREE.MeshStandardMaterial
-  readonly bugObsidianMat: THREE.MeshStandardMaterial
-  readonly bugCoreMat: THREE.MeshStandardMaterial
-  readonly bugShardMat: THREE.MeshStandardMaterial
+  readonly bugIconTex: THREE.Texture
+  readonly bugIconMat: THREE.MeshBasicMaterial
 }
 
 interface ItemRig {
   readonly group: THREE.Group
   readonly billboardTarget: THREE.Group | null
   readonly spinTarget: THREE.Object3D
-  readonly bugChunks: THREE.Mesh[]
-  readonly bugShards: THREE.Mesh[]
-  readonly bugCore: THREE.Mesh | null
   readonly disposableMaterials: THREE.Material[]
 }
 
@@ -508,9 +501,6 @@ function buildItemRig(
   if (content.kind === 'coin') {
     return buildCoinRig(res)
   }
-  if (content.kind === 'life') {
-    return buildLifeRig(res)
-  }
   if (content.kind === 'time') {
     return buildTimeRig(res)
   }
@@ -599,9 +589,6 @@ function buildCollectibleRig(
     group,
     billboardTarget: billboard,
     spinTarget: haloRing,
-    bugChunks: [],
-    bugShards: [],
-    bugCore: null,
     disposableMaterials: [haloMat, shellMat, frameMat, cardMat],
   }
 }
@@ -632,26 +619,6 @@ function buildCoinRig(res: SharedResources): ItemRig {
     group,
     billboardTarget: null,
     spinTarget: coinPivot,
-    bugChunks: [],
-    bugShards: [],
-    bugCore: null,
-    disposableMaterials: [],
-  }
-}
-
-function buildLifeRig(res: SharedResources): ItemRig {
-  const group = new THREE.Group()
-  const heart = new THREE.Mesh(res.heartGeo, res.rubyMat)
-  heart.castShadow = true
-  group.add(heart)
-
-  return {
-    group,
-    billboardTarget: null,
-    spinTarget: heart,
-    bugChunks: [],
-    bugShards: [],
-    bugCore: null,
     disposableMaterials: [],
   }
 }
@@ -698,57 +665,22 @@ function buildTimeRig(res: SharedResources): ItemRig {
     group,
     billboardTarget: null,
     spinTarget: pivot,
-    bugChunks: [],
-    bugShards: [],
-    bugCore: null,
     disposableMaterials: [],
   }
 }
 
 function buildBugRig(res: SharedResources): ItemRig {
   const group = new THREE.Group()
-  const pivot = new THREE.Group()
-  group.add(pivot)
-
-  const bugCore = new THREE.Mesh(res.bugCoreGeo, res.bugCoreMat)
-  pivot.add(bugCore)
-
-  const bugChunks: THREE.Mesh[] = []
-  const offsets: readonly [number, number, number][] = [
-    [-1, -1, -1],
-    [1, -1, -1],
-    [-1, 1, -1],
-    [1, 1, -1],
-    [-1, -1, 1],
-    [1, -1, 1],
-    [-1, 1, 1],
-    [1, 1, 1],
-  ]
-  for (const [ox, oy, oz] of offsets) {
-    const chunk = new THREE.Mesh(res.bugChunkGeo, res.bugObsidianMat)
-    chunk.position.set(ox * 0.135, oy * 0.135, oz * 0.135)
-    chunk.userData.baseX = ox * 0.135
-    chunk.userData.baseY = oy * 0.135
-    chunk.userData.baseZ = oz * 0.135
-    chunk.castShadow = true
-    pivot.add(chunk)
-    bugChunks.push(chunk)
-  }
-
-  const bugShards: THREE.Mesh[] = []
-  for (let index = 0; index < 6; index += 1) {
-    const shard = new THREE.Mesh(res.bugShardGeo, res.bugShardMat)
-    pivot.add(shard)
-    bugShards.push(shard)
-  }
+  const billboard = new THREE.Group()
+  const icon = new THREE.Mesh(res.bugIconGeo, res.bugIconMat)
+  icon.name = 'bug-insect'
+  billboard.add(icon)
+  group.add(billboard)
 
   return {
     group,
-    billboardTarget: null,
-    spinTarget: pivot,
-    bugChunks,
-    bugShards,
-    bugCore,
+    billboardTarget: billboard,
+    spinTarget: icon,
     disposableMaterials: [],
   }
 }
@@ -772,30 +704,10 @@ function animateItemRig(
   }
 
   if (kind === 'bug') {
-    rig.spinTarget.rotation.y = elapsedSec * 1.35 + seedOffset
-    rig.spinTarget.rotation.x = Math.sin(elapsedSec * 2.1 + seedOffset) * 0.22
-    const pulse = 1 + Math.sin(elapsedSec * 7.5 + seedOffset) * 0.14
-    if (rig.bugCore !== null) {
-      rig.bugCore.scale.setScalar(pulse)
-    }
-    const fracture = 1 + (Math.sin(elapsedSec * 5.2 + seedOffset) * 0.5 + 0.5) * 0.18
-    for (const chunk of rig.bugChunks) {
-      const bx = chunk.userData.baseX as number
-      const by = chunk.userData.baseY as number
-      const bz = chunk.userData.baseZ as number
-      chunk.position.set(bx * fracture, by * fracture, bz * fracture)
-    }
-    for (let i = 0; i < rig.bugShards.length; i += 1) {
-      const angle = elapsedSec * 2.6 + seedOffset + (i * Math.PI * 2) / rig.bugShards.length
-      const radius = 0.38 + Math.sin(elapsedSec * 4.2 + i) * 0.06
-      const shard = rig.bugShards[i]
-      shard.position.set(
-        Math.cos(angle) * radius,
-        Math.sin(angle * 1.8 + i) * 0.18,
-        Math.sin(angle) * radius,
-      )
-      shard.rotation.set(angle * 2, angle * 1.5, angle)
-    }
+    // Keep the eyes and six-legged silhouette facing the player instead of spinning edge-on.
+    rig.billboardTarget?.lookAt(cameraPos)
+    rig.spinTarget.rotation.z = Math.sin(elapsedSec * 2.1 + seedOffset) * 0.07
+    rig.spinTarget.scale.setScalar(1 + Math.sin(elapsedSec * 3.2 + seedOffset) * 0.035)
     return
   }
 
@@ -840,6 +752,10 @@ function updateSelectionRing(
 
 function createSharedResources(): SharedResources {
   const shadowTex = createContactShadowTexture()
+  const bugIconTex = new THREE.TextureLoader().load(
+    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(BUG_SVG)}`,
+  )
+  bugIconTex.colorSpace = THREE.SRGBColorSpace
   const holoBoxGeo = new RoundedBoxGeometry(0.84, 0.72, 0.84, 2, 0.07)
   const tempHoloBox = new THREE.BoxGeometry(0.83, 0.71, 0.83)
   const holoEdgesGeo = new THREE.EdgesGeometry(tempHoloBox)
@@ -869,15 +785,12 @@ function createSharedResources(): SharedResources {
     coinDiskGeo: new THREE.CylinderGeometry(0.27, 0.27, 0.075, 28),
     coinRimGeo: new THREE.TorusGeometry(0.268, 0.032, 10, 32),
     coinStarGeo: createStarGeometry(0.145, 0.068, 0.026),
-    heartGeo: createHeartGeometry(),
     hourglassBulbGeo: createHourglassBulbGeometry(),
     hourglassSandGeo: new THREE.ConeGeometry(0.11, 0.16, 18),
     hourglassCapGeo: new THREE.CylinderGeometry(0.21, 0.21, 0.045, 20),
     hourglassRingGeo: new THREE.TorusGeometry(0.085, 0.018, 8, 20),
     hourglassStrutGeo: new THREE.CylinderGeometry(0.016, 0.016, 0.54, 8),
-    bugChunkGeo: new RoundedBoxGeometry(0.22, 0.22, 0.22, 1, 0.02),
-    bugCoreGeo: new THREE.OctahedronGeometry(0.175, 0),
-    bugShardGeo: new THREE.BoxGeometry(0.062, 0.062, 0.062),
+    bugIconGeo: new THREE.PlaneGeometry(0.96, 0.96),
 
     pearlMat: new THREE.MeshStandardMaterial({
       color: new THREE.Color('#C8D9EC'),
@@ -950,13 +863,6 @@ function createSharedResources(): SharedResources {
       metalness: 0.85,
       roughness: 0.22,
     }),
-    rubyMat: new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#FF3B75'),
-      emissive: new THREE.Color('#FF1E62'),
-      emissiveIntensity: 0.55,
-      metalness: 0.18,
-      roughness: 0.16,
-    }),
     hourglassGlassMat: new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#98FFF8'),
       emissive: new THREE.Color('#19D4D4'),
@@ -978,26 +884,14 @@ function createSharedResources(): SharedResources {
       metalness: 0.72,
       roughness: 0.24,
     }),
-    bugObsidianMat: new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#180F26'),
-      emissive: new THREE.Color('#3A0A26'),
-      emissiveIntensity: 0.35,
-      metalness: 0.48,
-      roughness: 0.42,
-    }),
-    bugCoreMat: new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#FF387A'),
-      emissive: new THREE.Color('#FF1A66'),
-      emissiveIntensity: 2.5,
-      roughness: 0.18,
-      metalness: 0.1,
-    }),
-    bugShardMat: new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#FF1A66'),
-      emissive: new THREE.Color('#FF2A7A'),
-      emissiveIntensity: 1.9,
-      roughness: 0.25,
-      metalness: 0.25,
+    bugIconTex,
+    bugIconMat: new THREE.MeshBasicMaterial({
+      map: bugIconTex,
+      transparent: true,
+      alphaTest: 0.1,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
     }),
   }
 }
@@ -1025,15 +919,12 @@ function disposeSharedResources(res: SharedResources): void {
   res.coinDiskGeo.dispose()
   res.coinRimGeo.dispose()
   res.coinStarGeo.dispose()
-  res.heartGeo.dispose()
   res.hourglassBulbGeo.dispose()
   res.hourglassSandGeo.dispose()
   res.hourglassCapGeo.dispose()
   res.hourglassRingGeo.dispose()
   res.hourglassStrutGeo.dispose()
-  res.bugChunkGeo.dispose()
-  res.bugCoreGeo.dispose()
-  res.bugShardGeo.dispose()
+  res.bugIconGeo.dispose()
 
   res.pearlMat.dispose()
   res.slateMat.dispose()
@@ -1048,13 +939,11 @@ function disposeSharedResources(res: SharedResources): void {
   res.scanFrameMat.dispose()
   res.scanBeamMat.dispose()
   res.goldMat.dispose()
-  res.rubyMat.dispose()
   res.hourglassGlassMat.dispose()
   res.hourglassSandMat.dispose()
   res.hourglassCapMat.dispose()
-  res.bugObsidianMat.dispose()
-  res.bugCoreMat.dispose()
-  res.bugShardMat.dispose()
+  res.bugIconTex.dispose()
+  res.bugIconMat.dispose()
 }
 
 function createContactShadowTexture(): THREE.CanvasTexture {
@@ -1127,26 +1016,6 @@ function createStarGeometry(outerR: number, innerR: number, depth: number): THRE
     bevelThickness: 0.008,
     bevelSize: 0.006,
     bevelSegments: 1,
-  })
-  geometry.center()
-  return geometry
-}
-
-function createHeartGeometry(): THREE.ExtrudeGeometry {
-  const shape = new THREE.Shape()
-  const s = 0.019
-  shape.moveTo(0, -10 * s)
-  shape.bezierCurveTo(6 * s, -6 * s, 14 * s, -0.5 * s, 14 * s, 6.5 * s)
-  shape.bezierCurveTo(14 * s, 12.5 * s, 7.5 * s, 15.5 * s, 0, 8.8 * s)
-  shape.bezierCurveTo(-7.5 * s, 15.5 * s, -14 * s, 12.5 * s, -14 * s, 6.5 * s)
-  shape.bezierCurveTo(-14 * s, -0.5 * s, -6 * s, -6 * s, 0, -10 * s)
-  const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.09,
-    bevelEnabled: true,
-    bevelThickness: 0.055,
-    bevelSize: 0.04,
-    bevelSegments: 2,
-    curveSegments: 12,
   })
   geometry.center()
   return geometry

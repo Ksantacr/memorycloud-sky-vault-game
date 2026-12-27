@@ -9,7 +9,6 @@ import { GentleCrossTrajectory } from '../motion/GentleCrossTrajectory'
 import { ProSpiralShuffleTrajectory } from '../motion/ProSpiralShuffleTrajectory'
 import type { CrateContent, JetBrainsToolId } from '../types'
 import { CratePosition } from '../value-objects/CratePosition'
-import type { Lives } from '../value-objects/Lives'
 
 export interface RandomSource {
   next(): number
@@ -44,13 +43,13 @@ interface WaveCompositionSpec {
   readonly collectibles: number
   readonly bugs: number
   readonly coins: number
-  readonly supportKind: 'time' | 'life' | 'none'
+  readonly supportKind: 'time' | 'none'
 }
 
 export class WavePlanner {
-  plan(wave: number, vault: CollectibleVault, lives: Lives, random: RandomSource): WavePlan {
+  plan(wave: number, vault: CollectibleVault, random: RandomSource): WavePlan {
     const timing = timingForWave(wave)
-    const spec = compositionForWave(wave, lives.isWounded())
+    const spec = compositionForWave(wave)
     const contents = buildContents(spec, vault.unrescuedIds(), random)
     const shuffled = shuffle(contents, random)
     const positions = buildRingPositions(shuffled.length)
@@ -117,7 +116,7 @@ function timingForWave(wave: number): WaveTiming {
   }
 }
 
-function compositionForWave(wave: number, isWounded: boolean): WaveCompositionSpec {
+function compositionForWave(wave: number): WaveCompositionSpec {
   const isEven = wave % 2 === 0
   if (wave <= 2) {
     return {
@@ -142,8 +141,8 @@ function compositionForWave(wave: number, isWounded: boolean): WaveCompositionSp
       totalCrates: 6,
       collectibles: 3,
       bugs: 2,
-      coins: isWounded ? 0 : 1,
-      supportKind: isWounded ? 'life' : 'none',
+      coins: 1,
+      supportKind: 'none',
     }
   }
   if (wave <= 7) {
@@ -152,7 +151,7 @@ function compositionForWave(wave: number, isWounded: boolean): WaveCompositionSp
       collectibles: 3,
       bugs: 2,
       coins: 1,
-      supportKind: isWounded ? 'life' : 'time',
+      supportKind: 'time',
     }
   }
   return {
@@ -160,7 +159,7 @@ function compositionForWave(wave: number, isWounded: boolean): WaveCompositionSp
     collectibles: 3,
     bugs: isEven ? 2 : 3,
     coins: isEven ? 2 : 1,
-    supportKind: isWounded ? 'life' : 'time',
+    supportKind: 'time',
   }
 }
 
@@ -206,7 +205,7 @@ function appendRepeated(
 
 function appendSupport(
   contents: CrateContent[],
-  kind: 'time' | 'life' | 'none',
+  kind: 'time' | 'none',
 ): void {
   if (kind === 'none') {
     return

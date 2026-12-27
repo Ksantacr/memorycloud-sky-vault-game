@@ -59,7 +59,6 @@ export class SkyVaultScene {
   private scanPhase = 0
   private scanDirection = 1
   private trauma = 0
-  private zoomPulse = 0
   private orbitAngle = 0
   private viewportWidth = 1
   private viewportHeight = 1
@@ -181,7 +180,6 @@ export class SkyVaultScene {
       case 'reset-to-title':
         this.vfx.reset()
         this.trauma = 0
-        this.zoomPulse = 0
         this.pointerController.clearHover()
         this.hoveredCrateId = null
         return
@@ -210,12 +208,6 @@ export class SkyVaultScene {
 
       case 'xray-activated':
         this.vaultEnvironment.triggerDeckFlash('#00F0FF')
-        this.emitXRayPulses()
-        return
-
-      case 'overclock-activated':
-        this.zoomPulse = 1.0
-        this.vaultEnvironment.triggerDeckFlash('#3EF8FF')
         this.emitXRayPulses()
         return
 
@@ -429,13 +421,11 @@ export class SkyVaultScene {
     }
 
     this.trauma = Math.max(0, this.trauma - dtSec * 2.4)
-    this.zoomPulse = Math.max(0, this.zoomPulse - dtSec * 2.6)
 
     const aspectFactor = this.camera.aspect < 1.35
       ? Math.min(1.62, 1.35 / Math.max(this.camera.aspect, 0.55))
       : 1.0
-    const pulseZoom = 1 - Math.sin(this.zoomPulse * Math.PI) * 0.085
-    const distScale = aspectFactor * pulseZoom
+    const distScale = aspectFactor
 
     const breathX = Math.sin(this.elapsedSec * 0.45) * 0.14
     const breathY = Math.cos(this.elapsedSec * 0.62) * 0.09

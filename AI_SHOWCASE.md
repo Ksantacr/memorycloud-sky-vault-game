@@ -30,7 +30,7 @@ For the final build, we paired **JetBrains Rider** (our primary IDE workspace in
 Instead of prompting *"make me a memory game,"* we ran a structured 4-round `/grill-me` specification interview inside **JetBrains Air** to lock every gameplay invariant before scaffolding:
 
 1. **Core Loop & Booth Hook:** Locked the 2-second booth pitch, untimed pre-game briefing modal (`TitleScreen.ts`), 3-picks-per-wave loop, and non-respawning 20-item Vault progression so full runs finish in under 3 minutes.
-2. **Risk-Reward Tuning:** Balanced starting at **2 lives** (max 3), **3 Coins = 1 X-Ray Scan** (`Space`), and the signature **Overclock (`E`)** comeback trade (`-1 life` for an instant `2.0s` X-Ray sweep + `+3.0s` pick time).
+2. **Risk-Reward Tuning:** Three lives per run, no refills, and **3 Coins = 1 X-Ray Scan** (Space).
 3. **Catalog & Brand Hygiene:** Fixed the exact 20-tool catalog in `src/domain/catalog/JetBrainsCatalog.ts` using official SVGs from `@jetbrains/logos`, complete with JetBrains trademark attribution and build-time `NOTICES.txt` generation.
 4. **Offline Kiosk Resilience:** Required zero external runtime network requests, a 20-second idle auto-reset (automatically paused while typing initials), and dual-monitor `?view=board` synchronization via `BroadcastChannel` + `localStorage`.
 
@@ -38,7 +38,7 @@ Instead of prompting *"make me a memory game,"* we ran a structured 4-round `/gr
 To avoid repeating the flat presentation of our earlier prototypes, we validated visual targets inside our workflow before creating `src/`:
 
 - **Sunlit Sky Vault 3D Arena:** Elevated marble-and-cobalt floating platforms, layered clouds, and glowing cyan/magenta crate trims instead of a dark empty void.
-- **Readable Silhouette Hierarchy:** Distinct 3D Vault Crates, Gold Coins, Glitch Bugs, and **Air-9**—our reactive companion drone whose micro-dialogues respond to streaks, Overclock rescues, and mistakes.
+- **Readable Silhouette Hierarchy:** Distinct 3D Vault Crates, Gold Coins, Glitch Bugs, and **Air-9**—our reactive companion drone whose micro-dialogues respond to streaks and mistakes.
 - **Frosted-Glass Booth UI:** A clean HUD that adapts down to mobile viewports (`360x674`) alongside a 20-tile Sky Vault Victory grid paired directly with the `Booth Top 10` leaderboard.
 
 Zero application code was written until the camera framing (`FOV 40`, elevated arcade angle), lighting mood, and HUD hierarchy were locked.
@@ -73,9 +73,9 @@ src/
 3. **3D Presentation & Booth UI Track:** `SkyVaultScene`, `SkyVaultEnvironment`, `CrateMeshFactory`, `TrailAndVfxSystem`, `TitleScreen`, `HudOverlay`, `VaultEndScreen`, and `SpectatorBoardView` (`?view=board`).
 4. **Verification Track:** Vitest unit suites (`tests/domain/`, `tests/infrastructure/`) plus Playwright offline booth tests (`tests/browser/booth.spec.ts`) covering request blocking, subpath builds (`--base=/memorycloud/`), and live `BroadcastChannel` sync.
 
-| Overclock & X-Ray Scan | 20/20 Victory & Spectator Sync |
+| X-Ray Scan | 20/20 Victory & Spectator Sync |
 | :---: | :---: |
-| ![Overclock and X-Ray Scan](docs/devpost-media/03-xray-scan.png) | ![100% Victory Screen](docs/devpost-media/04-victory-vault-20.png) |
+| ![X-Ray Scan](docs/devpost-media/03-xray-scan.png) | ![100% Victory Screen](docs/devpost-media/04-victory-vault-20.png) |
 
 ### Phase 5: Hypothesis-Driven Real-Device Debugging with Rider + Air
 Where JetBrains Rider and JetBrains Air truly proved their worth was **post-alpha polish on real mobile and desktop runs**. Instead of guessing at visual or feel bugs, we used deterministic seeded probes (`?seed=` + `?testClock=1`) inside Air and Rider to measure, isolate, and fix four subtle gameplay issues:
@@ -98,7 +98,7 @@ Using `window.__memoryCloudTelemetry`, we automated both end-to-end offline boot
 | :--- | :--- |
 | Rejecting two earlier flat prototypes and setting a high sunlit 3D visual bar | Parallel Clean Architecture implementation across Domain, Three.js Scene, Audio, and UI |
 | Game feel, real-device playtest critiques (flicker, crossing jumps, audio pitch, mobile HUD) | Hypothesis-driven root-cause probes (`11/32 → 0/32` flicker frames, `DriftPath` solver) |
-| Risk-reward balancing (`2` lives, Overclock `-1♥` comeback, non-respawning `20`-tool pace) | Procedural Web Audio synthesis, ACES Filmic + Bloom post-processing, and responsive CSS |
+| Risk-reward balancing (three nonrenewable lives, non-respawning `20`-tool pace) | Procedural Web Audio synthesis, ACES Filmic + Bloom post-processing, and responsive CSS |
 | Hackathon compliance, offline kiosk constraints, and JetBrains/CC0 attribution hygiene | Vitest domain suites, offline Playwright booth tests, and deterministic 3:2 media capture |
 
 The biggest takeaway from building **MemoryCloud: Sky Vault** is that AI engineering tools shine brightest when humans hold the creative and architectural rudder: **lock domain invariants before coding, keep business rules independent of rendering frameworks, and verify every playtest fix with deterministic measurements.**

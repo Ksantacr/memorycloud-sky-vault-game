@@ -13,13 +13,13 @@
 
 ## Gameplay Overview
 
-1. **Memorize (`Reveal`):** Each wave opens a ring of 3D Sky Vault crates showing JetBrains tool capsules, Gold Coins, Clock/Heart pickups, and red Glitch Bugs.
+1. **Memorize (`Reveal`):** Each wave opens a ring of 3D Sky Vault crates showing JetBrains tool capsules, Gold Coins, Time Crates, and red Glitch Bugs.
 2. **Lock & Track (`Wrap` → `Drift`):** Crates snap shut and glide across a sunlit sky arena along choreographed trajectories (`GentleCross` → `FigureEight` → `DualRingWeave` → `ProSpiralShuffle`), shifting smoothly from a readable start into a high-tempo **Turbo Drift** finish.
 3. **Pick 3 (`Pick`):** Click or tap **3 crates** before the wave countdown runs out. Rescued JetBrains tools stay locked into your Vault (no duplicate spawns), shrinking the remaining pool until you hit **20/20 (100% Victory)**.
 4. **Survive & Escalate:**
-   - **Lives:** Start with **2 lives** (max **3** via Heart pickups when wounded). Picking a Glitch Bug costs 1 life and resets your flawless wave streak.
+   - **Lives:** Start with **3 lives** and no refills. Picking a Glitch Bug costs 1 life and resets your flawless wave streak.
    - **X-Ray Scanner (`Space`):** Every **3 Coins** charges an X-Ray Scan (up to 2 stored charges). Triggering it during `Drift` or `Pick` sweeps a holographic scan across the arena and reveals every closed crate for **1.5s**.
-   - **Overclock (`E`):** High-stakes booth comeback mechanic! When you have at least 2 lives during `Pick`, sacrifice **1 life** to trigger an instant **2.0s X-Ray Scan** and add **+3.0s** to the pick clock.
+   - **Tutorial:** Each cleared wave announces the next wave. Reopen the same guide during play to pause the round. Resume or press Escape to continue.
    - **Escalation:** Waves scale from 5 crates (Waves 1–2) up to 8 crates (Waves 8+) with tighter reveal/pick windows and faster trajectories.
 5. **Booth Loop:** Runs finish on the frosted-glass **Sky Vault Collection** screen with 3-letter initials entry (`Booth Top 10`), a live `?view=board` spectator screen, and a **20-second idle auto-reset** (automatically paused while typing initials).
 
@@ -74,13 +74,16 @@ Every active collectible in `src/domain/catalog/JetBrainsCatalog.ts` can be resc
 | Start Run / Play Again | Click / Tap **PLAY** or **PLAY AGAIN** | `Enter` |
 | Pick a Crate | Click / Tap crate in 3D arena | — |
 | Trigger X-Ray Scan | Click **X-RAY SCAN** pill | `Space` |
-| Trigger Overclock (`-1♥`, `+3s`, X-Ray) | Click **OVERCLOCK -1♥** pill | `E` |
+| Pause and see the guide | **Tutorial** | Escape to resume |
+| Leave results before the countdown ends | **Back to start** | Focus and press Enter |
 | Mute / Unmute Audio | Click speaker button | `M` |
 | Close Credits Modal | Click `×` or backdrop | `Escape` |
 
 ---
 
 ## Offline Booth Setup
+
+The spectator board loops the victory track. Switching between the title and board in one tab crossfades preloaded tracks and preserves mute. Use the sound button or M to enable audio.
 
 MemoryCloud: Sky Vault makes **zero external runtime network requests**—fonts, JetBrains SVG marks, procedural Web Audio SFX, and CC0 chiptune music are all bundled locally.
 

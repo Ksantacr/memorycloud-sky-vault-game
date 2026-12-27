@@ -99,29 +99,35 @@ describe('MemoryCloudSession core loop', () => {
     expect(session.getAir9Speech()?.line).toBe('Clock zeroed! Almost had it.')
   })
 
-  it('survives first bug hit at 2 lives and ends run at 1 life', () => {
+  it('starts with 3 lives, loses one per bug, and ends on the third bug hit', () => {
     const { session } = createSession(19)
+    const events: DomainEvent[] = []
+    session.subscribe((event) => events.push(event))
     session.startRun()
-    advanceToPick(session)
+    expect(session.getViewState().lives).toBe(3)
+    expect(session.getViewState().maxLives).toBe(3)
 
-    const w1Crates = session.getViewState().crates
-    const w1Bug = w1Crates.find((c) => c.content.kind === 'bug')!
-    const w1Safe = w1Crates.filter((c) => c.content.kind !== 'bug').slice(0, 2)
+    for (const remaining of [2, 1, 0]) {
+      advanceToPick(session)
+      const crates = session.getViewState().crates
+      const bug = crates.find((crate) => crate.content.kind === 'bug')!
+      expect(session.pickCrate(bug.id)).toBe(true)
+      expect(session.getViewState().lives).toBe(remaining)
+      expect(events).toContainEqual(expect.objectContaining({ type: 'bug-hit', livesRemaining: remaining }))
+      if (remaining === 0) {
+        break
+      }
+      expect(session.getViewState().phase).toBe('pick')
+      const safe = crates.filter((crate) => crate.content.kind !== 'bug').slice(0, 2)
+      safe.forEach((crate) => session.pickCrate(crate.id))
+      advancePastWaveClear(session)
+    }
 
-    expect(session.pickCrate(w1Bug.id)).toBe(true)
-    expect(session.getViewState().lives).toBe(1)
-    expect(session.getViewState().phase).toBe('pick')
-    expect(session.getAir9Speech()?.line).toBe('Bug hit! Last heart — focus!')
-
-    w1Safe.forEach((c) => session.pickCrate(c.id))
-    advancePastWaveClear(session)
-    advanceToPick(session)
-
-    const w2Bug = session.getViewState().crates.find((c) => c.content.kind === 'bug')!
-    expect(session.pickCrate(w2Bug.id)).toBe(true)
     expect(session.getViewState().lives).toBe(0)
     expect(session.getViewState().phase).toBe('gameover')
     expect(session.getViewState().endReason).toBe('lives-depleted')
+    session.startRun()
+    expect(session.getViewState().lives).toBe(3)
   })
 
   it('completes a full 20/20 victory run without ever respawning rescued tools', () => {
@@ -222,21 +228,49 @@ describe('MemoryCloudSession core loop', () => {
     ).toBe(true)
   })
 
-  it('activates Overclock for 1 life, adds +3s + scan, and blocks when at 1 life', () => {
+  it('has no Overclock action and never offers life recovery after damage', () => {
+    const { session } = createSession(23)
+    session.startRun()
+    expect('activateOverclock' in session).toBe(false)
+    expect('canOverclock' in session.getViewState()).toBe(false)
+
+    for (let wave = 1; wave <= 9; wave += 1) {
+      advanceToPick(session)
+      const crates = session.getViewState().crates
+      expect(crates.map((crate) => crate.content.kind)).not.toContain('life')
+      const bug = crates.find((crate) => crate.content.kind === 'bug')!
+      const safe = crates.filter((crate) => crate.content.kind !== 'bug')
+      if (wave === 1) {
+        session.pickCrate(bug.id)
+      }
+      const picks = wave === 1 ? 2 : 3
+      safe.slice(0, picks).forEach((crate) => session.pickCrate(crate.id))
+      expect(session.getViewState().lives).toBe(2)
+      advancePastWaveClear(session)
+    }
+  })
+
+  it('preserves the time pickup bonus and next-wave cushion without restoring lives', () => {
     const { session } = createSession(23)
     session.startRun()
     advanceToPick(session)
+    const crates = session.getViewState().crates
+    const bug = crates.find((crate) => crate.content.kind === 'bug')!
+    const time = crates.find((crate) => crate.content.kind === 'time')!
+    session.pickCrate(bug.id)
+    const before = session.getViewState().phaseRemainingMs
 
-    const beforeRemaining = session.getViewState().phaseRemainingMs
-    expect(session.activateOverclock()).toBe(true)
-    const after = session.getViewState()
+    expect(session.pickCrate(time.id)).toBe(true)
+    expect(session.getViewState().phaseRemainingMs).toBe(before + 3000)
+    expect(session.getViewState().pickCushionMs).toBe(2000)
+    expect(session.getViewState().lives).toBe(2)
 
-    expect(after.lives).toBe(1)
-    expect(after.phaseRemainingMs).toBeCloseTo(beforeRemaining + 3000, 0)
-    expect(after.xRayRemainingMs).toBe(2000)
-    expect(after.canOverclock).toBe(false)
-    expect(session.activateOverclock()).toBe(false)
-    expect(session.getAir9Speech()?.line).toBe('Overclocked! Scan + 3s!')
+    const safe = crates.find((crate) => crate.content.kind !== 'bug' && crate.id !== time.id)!
+    session.pickCrate(safe.id)
+    advancePastWaveClear(session)
+    advanceToPick(session)
+    expect(session.getViewState().pickDurationMs).toBe(9000)
+    expect(session.getViewState().lives).toBe(2)
   })
 
   it('pauses and resumes the 20s booth auto-reset timer on end screen', () => {

@@ -1,3 +1,4 @@
+import { SoundButton } from './SoundButton'
 import type { AudioUiState } from '../../application/ports'
 import type { Air9SpeechDto, GameViewState } from '../../domain/types'
 import { createAir9Avatar, type Air9AvatarHandle } from './Air9Avatar'
@@ -5,7 +6,7 @@ import { createElement, formatScore, isActivePhase } from './format'
 
 export interface HudOverlayCallbacks {
   readonly onXRay: () => void
-  readonly onOverclock: () => void
+  readonly onTutorial: (button: HTMLButtonElement) => void
   readonly onToggleMute: () => void
 }
 
@@ -23,45 +24,6 @@ const XRAY_ICON_SVG = `
     <circle cx="12" cy="12" r="3.2" />
   </svg>
 `
-
-const BOLT_ICON_SVG = `
-  <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M13.5 2 L4.5 13.5 H11.2 L10.2 22 L19.5 10.5 H12.8 Z" />
-  </svg>
-`
-
-const SPEAKER_ON_SVG = `
-  <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
-    <path class="hud-sound-wave" d="M15.5 8.5a5 5 0 0 1 0 7" />
-    <path class="hud-sound-wave hud-sound-wave-outer" d="M18.8 5.5a9.5 9.5 0 0 1 0 13" />
-  </svg>
-`
-
-const SPEAKER_OFF_SVG = `
-  <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
-    <path class="hud-sound-mute-slash" d="M22 9l-6 6M16 9l6 6" />
-  </svg>
-`
-
-const AUDIO_CONTROL_COPY: Readonly<Record<AudioUiState, { readonly label: string; readonly ariaLabel: string; readonly icon: string }>> = {
-  on: {
-    label: 'SOUND ON',
-    ariaLabel: 'Mute music and sound effects (M)',
-    icon: SPEAKER_ON_SVG,
-  },
-  muted: {
-    label: 'MUTED',
-    ariaLabel: 'Unmute music and sound effects (M)',
-    icon: SPEAKER_OFF_SVG,
-  },
-  locked: {
-    label: 'ENABLE SOUND',
-    ariaLabel: 'Enable music and sound effects (M)',
-    icon: SPEAKER_ON_SVG,
-  },
-}
 
 const URGENT_PICK_THRESHOLD_MS = 2500
 
@@ -86,10 +48,8 @@ export class HudOverlay {
   private readonly xRayBtn: HTMLButtonElement
   private readonly xRayPipsEl: HTMLElement
   private readonly xRayChargeEl: HTMLElement
-  private readonly overclockBtn: HTMLButtonElement
-  private readonly muteBtn: HTMLButtonElement
-  private readonly muteIconEl: HTMLElement
-  private readonly muteLabelEl: HTMLElement
+  private readonly tutorialBtn: HTMLButtonElement
+  private readonly sound: SoundButton
 
   private heartEls: HTMLElement[] = []
   private pipEls: HTMLElement[] = []
@@ -109,20 +69,15 @@ export class HudOverlay {
   private lastCharges = -1
   private lastCanXRay = false
   private lastScanning = false
-  private lastCanOverclock = false
-  private lastAudioState: AudioUiState | null = null
 
   private readonly handleXRayClick = (): void => {
     this.callbacks.onXRay()
   }
 
-  private readonly handleOverclockClick = (): void => {
-    this.callbacks.onOverclock()
+  private readonly handleTutorialClick = (): void => {
+    this.callbacks.onTutorial(this.tutorialBtn)
   }
 
-  private readonly handleMuteClick = (): void => {
-    this.callbacks.onToggleMute()
-  }
 
   constructor(callbacks: HudOverlayCallbacks) {
     this.callbacks = callbacks
@@ -186,10 +141,11 @@ export class HudOverlay {
     this.timerValueEl = createElement('span', 'hud-timer-value', '0.0s')
     this.timerEl.append(timerTrack, this.timerValueEl)
 
+    this.phasePillEl.setAttribute('role', 'status')
     phaseRow.append(this.phasePillEl, this.timerEl)
     this.centerEl.append(capsule, phaseRow)
 
-    // Top-right: X-Ray Scan, Overclock, Mute
+    // Top-right: X-Ray Scan, Tutorial, Mute
     const right = createElement('div', 'hud-right')
 
     this.xRayBtn = createElement('button', 'mc-btn hud-btn-xray hud-action-pill')
@@ -204,26 +160,16 @@ export class HudOverlay {
     this.xRayBtn.append(xRayIcon, xRayLabel, this.xRayPipsEl, this.xRayChargeEl, xRayHint)
     this.xRayBtn.addEventListener('click', this.handleXRayClick)
 
-    this.overclockBtn = createElement('button', 'mc-btn hud-btn-overclock hud-action-pill')
-    this.overclockBtn.type = 'button'
-    this.overclockBtn.setAttribute('data-testid', 'btn-overclock')
-    const boltIcon = createElement('span')
-    boltIcon.innerHTML = BOLT_ICON_SVG
-    const overclockLabel = createElement('span', '', 'OVERCLOCK -1♥')
-    const overclockHint = createElement('span', 'hud-key-hint', 'E')
-    this.overclockBtn.append(boltIcon, overclockLabel, overclockHint)
-    this.overclockBtn.addEventListener('click', this.handleOverclockClick)
+    this.tutorialBtn = createElement('button', 'mc-btn hud-btn-tutorial hud-action-pill')
+    this.tutorialBtn.type = 'button'
+    this.tutorialBtn.setAttribute('data-testid', 'btn-tutorial')
+    this.tutorialBtn.textContent = 'Tutorial'
+    this.tutorialBtn.setAttribute('aria-haspopup', 'dialog')
+    this.tutorialBtn.setAttribute('aria-expanded', 'false')
+    this.tutorialBtn.addEventListener('click', this.handleTutorialClick)
 
-    this.muteBtn = createElement('button', 'mc-btn hud-btn-mute')
-    this.muteBtn.type = 'button'
-    this.muteBtn.setAttribute('data-testid', 'btn-mute')
-    this.muteIconEl = createElement('span', 'hud-mute-icon')
-    this.muteLabelEl = createElement('span', 'hud-mute-label', 'SOUND ON')
-    const muteHint = createElement('span', 'hud-key-hint', 'M')
-    this.muteBtn.append(this.muteIconEl, this.muteLabelEl, muteHint)
-    this.muteBtn.addEventListener('click', this.handleMuteClick)
-
-    right.append(this.xRayBtn, this.overclockBtn, this.muteBtn)
+    this.sound = new SoundButton(callbacks.onToggleMute)
+    right.append(this.xRayBtn, this.tutorialBtn, this.sound.element)
     topBar.append(left, this.centerEl, right)
     this.element.append(topBar)
   }
@@ -232,7 +178,7 @@ export class HudOverlay {
     if (state.phase === 'title') {
       this.element.classList.remove('is-hidden', 'is-compact')
       this.element.classList.add('is-title')
-      this.updateAudioControl(audioState)
+      this.sound.update(audioState)
       return
     }
 
@@ -241,7 +187,7 @@ export class HudOverlay {
     this.element.classList.toggle('is-compact', !active)
 
     this.updateSpeech(speech)
-    this.updateAudioControl(audioState)
+    this.sound.update(audioState)
 
     if (!active) {
       return
@@ -256,8 +202,8 @@ export class HudOverlay {
 
   dispose(): void {
     this.xRayBtn.removeEventListener('click', this.handleXRayClick)
-    this.overclockBtn.removeEventListener('click', this.handleOverclockClick)
-    this.muteBtn.removeEventListener('click', this.handleMuteClick)
+    this.tutorialBtn.removeEventListener('click', this.handleTutorialClick)
+    this.sound.dispose()
   }
 
   private updateSpeech(speech: Air9SpeechDto | null): void {
@@ -402,27 +348,8 @@ export class HudOverlay {
       this.lastScanning = isScanning
       this.xRayBtn.classList.toggle('is-scanning', isScanning)
     }
-
-    if (state.canOverclock !== this.lastCanOverclock) {
-      this.lastCanOverclock = state.canOverclock
-      this.overclockBtn.disabled = !state.canOverclock
-      this.overclockBtn.classList.toggle('is-ready', state.canOverclock)
-    }
   }
 
-  private updateAudioControl(audioState: AudioUiState): void {
-    if (this.lastAudioState === audioState) {
-      return
-    }
-    this.lastAudioState = audioState
-    const copy = AUDIO_CONTROL_COPY[audioState]
-    this.muteBtn.setAttribute('data-sound-state', audioState)
-    this.muteIconEl.innerHTML = copy.icon
-    this.muteLabelEl.textContent = copy.label
-    this.muteBtn.setAttribute('aria-pressed', String(audioState === 'muted'))
-    this.muteBtn.setAttribute('aria-label', copy.ariaLabel)
-    this.muteBtn.title = copy.ariaLabel
-  }
 }
 
 function resolvePhaseLabel(state: GameViewState): string {
@@ -436,7 +363,8 @@ function resolvePhaseLabel(state: GameViewState): string {
     case 'pick':
       return `PICK ${state.picksRequired} CRATES (${state.picksThisWave}/${state.picksRequired})`
     case 'wave-clear':
-      return 'WAVE CLEAR!'
+      if (state.rescuedToolIds.length === state.totalTools) return 'Vault complete!'
+      return `Wave ${state.wave} complete! Wave ${state.wave + 1} starting soon…`
     default:
       return ''
   }

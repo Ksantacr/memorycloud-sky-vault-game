@@ -29,7 +29,7 @@ export interface JetBrainsToolMeta {
   readonly accentHex: string
 }
 
-export type CrateKind = 'collectible' | 'coin' | 'time' | 'life' | 'bug'
+export type CrateKind = 'collectible' | 'coin' | 'time' | 'bug'
 
 export interface CrateContent {
   readonly kind: CrateKind
@@ -111,7 +111,6 @@ export interface GameViewState {
   readonly coinsPerXRayCharge: number
   readonly xRayRemainingMs: number
   readonly canActivateXRay: boolean
-  readonly canOverclock: boolean
   readonly rescuedToolIds: readonly JetBrainsToolId[]
   readonly totalTools: number
   readonly collectionPercent: number
@@ -140,8 +139,7 @@ export type DomainEvent =
     }
   | { readonly type: 'final-stretch'; readonly rescuedCount: number }
   | { readonly type: 'xray-charge-ready'; readonly charges: number }
-  | { readonly type: 'xray-activated'; readonly durationMs: number; readonly source: 'scan' | 'overclock' }
-  | { readonly type: 'overclock-activated'; readonly livesRemaining: number; readonly bonusMs: number }
+  | { readonly type: 'xray-activated'; readonly durationMs: number; readonly source: 'scan' }
   | { readonly type: 'bug-hit'; readonly livesRemaining: number; readonly position: { readonly x: number; readonly z: number } }
   | { readonly type: 'wave-cleared'; readonly wave: number; readonly flawless: boolean; readonly streak: number; readonly bonusPoints: number }
   | { readonly type: 'countdown-tick'; readonly secondsLeft: number }

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 interface TelemetryCrate {
   readonly id: string
   readonly content: {
-    readonly kind: 'collectible' | 'coin' | 'time' | 'life' | 'bug'
+    readonly kind: 'collectible' | 'coin' | 'time' | 'bug'
     readonly toolId?: string
   }
   readonly isPicked: boolean
@@ -205,9 +205,16 @@ test.describe('Devpost Booth Media Capture (3:2 1500x1000)', () => {
     await expect(page.getByTestId('air9-speech')).not.toHaveText('')
     await saveMediaScreenshot(page, '02-fast-drift-trails.png')
 
-    // 4. 03-xray-scan.png — Pick phase with Overclock X-Ray holographic laser scanning crates
+    // 4. 03-xray-scan.png — Pick phase with earned X-Ray holographic laser scanning crates
     state = await advanceUntilPhase(page, 'pick')
-    await page.getByTestId('btn-overclock').click()
+    for (let wave = 0; wave < 3; wave += 1) {
+      const picks = state.crates.filter(crate => crate.content.kind !== 'bug')
+        .sort((a, b) => Number(b.content.kind === 'coin') - Number(a.content.kind === 'coin'))
+        .slice(0, 3)
+      for (const crate of picks) await clickCrateOnCanvas(page, crate.id)
+      state = await advanceUntilPhase(page, 'pick')
+    }
+    await page.getByTestId('btn-xray').click()
     state = await advanceMs(page, 120)
     expect(state.xRayRemainingMs).toBeGreaterThan(800)
     await waitFrames(page, 1)
@@ -221,7 +228,6 @@ test.describe('Devpost Booth Media Capture (3:2 1500x1000)', () => {
     const priority: Record<string, number> = {
       collectible: 0,
       coin: 1,
-      life: 2,
       time: 3,
       bug: 99,
     }
