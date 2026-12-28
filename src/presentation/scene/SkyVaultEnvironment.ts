@@ -307,11 +307,11 @@ export class SkyVaultEnvironment {
     const glassMat = this.trackMat(
       new THREE.MeshPhysicalMaterial({
         map: tileTexture,
-        color: new THREE.Color('#6FA8D9'),
+        color: new THREE.Color('#5089BC'),
         emissive: new THREE.Color('#0F6BB8'),
         emissiveMap: tileTexture,
         emissiveIntensity: 0.12,
-        roughness: 0.24,
+        roughness: 0.42,
         metalness: 0.14,
         clearcoat: 0.55,
         clearcoatRoughness: 0.22,
@@ -689,9 +689,10 @@ function createDeckTileTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')
   if (ctx !== null) {
     const grad = ctx.createRadialGradient(size / 2, size / 2, 24, size / 2, size / 2, size * 0.65)
-    grad.addColorStop(0, '#DFF3FF')
-    grad.addColorStop(0.58, '#B8DCF4')
-    grad.addColorStop(1, '#8CC4E8')
+    grad.addColorStop(0, '#B5DEF7')
+    grad.addColorStop(0.55, '#86B5DB')
+    grad.addColorStop(0.72, '#315388')
+    grad.addColorStop(1, '#233F63')
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, size, size)
 
@@ -705,7 +706,7 @@ function createDeckTileTexture(): THREE.CanvasTexture {
           ? 'rgba(255, 255, 255, 0.22)'
           : 'rgba(130, 185, 224, 0.14)'
         ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4)
-        ctx.strokeStyle = 'rgba(232, 248, 255, 0.45)'
+        ctx.strokeStyle = 'rgba(232, 248, 255, 0.19)'
         ctx.lineWidth = 2
         ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4)
       }
@@ -719,9 +720,28 @@ function createDeckTileTexture(): THREE.CanvasTexture {
       }
     }
     ctx.restore()
+    paintDeckTrim(ctx, size / 2)
   }
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   return texture
+}
+
+function paintDeckTrim(ctx: CanvasRenderingContext2D, radius: number): void {
+  ctx.save()
+  ctx.translate(radius, radius)
+  // Align the cylinder cap's UV axes with the front edge of the rotated octagon.
+  ctx.rotate(OCT_ROTATION - Math.PI / 2)
+  ctx.fillStyle = '#E6FAFF'
+  ctx.font = '900 18px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('CLOUD9', 0, 224)
+  for (let side = 0; side < 8; side += 1) {
+    ctx.fillStyle = '#64EDFF'
+    ctx.fillRect(-79, 216, 31, 3)
+    ctx.fillRect(48, 216, 31, 3)
+    ctx.rotate(Math.PI / 4)
+  }
+  ctx.restore()
 }
