@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MemoryCloud: Sky Vault — Game Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #10233d; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+  h1, h2, h3 { color: #0b3a6b; margin: 0; }
+  h2 { font-size: 16pt; border-bottom: 3px solid #39b6ff; padding-bottom: 4px; margin: 0 0 10px; }
+  h3 { font-size: 11.5pt; margin: 10px 0 4px; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  code, kbd { font-family: Consolas, monospace; background: #e6f4ff; border: 1px solid #b9dcf7; border-radius: 4px; padding: 0 4px; font-size: 9.5pt; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .cover { text-align: center; padding-top: 10mm; }
+  .cover h1 { font-size: 30pt; letter-spacing: .5px; }
+  .cover .sub { font-size: 13pt; color: #2a6fb0; margin: 6px 0 14px; }
+  .cover img { width: 100%; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,40,90,.25); }
+  .tagline { font-size: 12pt; font-style: italic; margin: 14px auto 0; max-width: 150mm; }
+  .meta { margin-top: 12px; font-size: 9.5pt; color: #4a6585; }
+  figure { margin: 6px 0 12px; }
+  figure img { width: 100%; border-radius: 8px; border: 1px solid #b9dcf7; }
+  figcaption { font-size: 9pt; color: #4a6585; margin-top: 3px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .grid figure { margin: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0 10px; font-size: 10pt; }
+  th, td { border: 1px solid #b9dcf7; padding: 4px 7px; text-align: left; }
+  th { background: #e6f4ff; }
+  .box { background: #f2f9ff; border-left: 4px solid #39b6ff; padding: 8px 10px; margin: 8px 0; border-radius: 4px; }
+  .small { font-size: 8.5pt; color: #4a6585; }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <h1>MemoryCloud: Sky Vault</h1>
+  <div class="sub">A 3D arcade memory mini-game for the Cloud9 x JetBrains booth</div>
+  <img src="../devpost-media/thumbnail-3x2.png" alt="MemoryCloud title screen">
+  <p class="tagline">"A storm glitch locked all 20 JetBrains tools in Cloud9's Sky Vault.
+    Track the crates. Dodge the Bugs. Restore 100%."</p>
+  <div class="meta">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 · Built with TypeScript, Three.js, Web Audio and Vite in JetBrains Rider and JetBrains Air</div>
+</section>
+
+<section class="page">
+  <h2>The Story</h2>
+  <p>High above the clouds, Cloud9 keeps the <b>Sky Vault</b>, a floating arena that stores all
+    <b>20 JetBrains tools</b>: IntelliJ IDEA, Rider, PyCharm, WebStorm, Kotlin, TeamCity, Junie, JetBrains Air and more.
+    One night a storm glitch hit the vault. Every tool got locked inside a drifting cargo crate, and red <b>Glitch Bugs</b>
+    got in among them.</p>
+  <p>Your job is to get the tools back. Your guide is <b>Air-9</b>, a small companion drone that comments on every reveal,
+    near miss and rescue. Each crate you open brings one tool home. When all 20 are back, the vault is
+    <b>100% restored</b>.</p>
+
+  <h3>Why we built it</h3>
+  <p>Fans waiting in line at an esports booth want a game they can understand in <b>two seconds</b>, finish in
+    <b>under three minutes</b>, and then see their score on a leaderboard next to them. MemoryCloud is built for exactly that.
+    Play offline with a live <b>Booth Top 10</b> on a second screen. Where available, choose <b>Online run</b>
+    before starting to have your score verified. The <b>Community Vault</b> stays local to this browser profile:
+    every rescue counts toward 1,000 across runs, with milestones every 250.</p>
+
+  <figure>
+    <img src="../devpost-media/02-fast-drift-trails.png" alt="Turbo Drift phase">
+    <figcaption>Turbo Drift: closed crates move along 3D paths that get faster as the wave goes on, while Air-9 reacts in the corner.</figcaption>
+  </figure>
+</section>
+
+<section class="page">
+  <h2>How to Play</h2>
+  <p>Every wave has four phases:</p>
+  <ol>
+    <li><b>Reveal — MEMORIZE!</b> The crates open. Remember where the JetBrains tools, Gold Coins, Time Crates and red Glitch Bugs are.</li>
+    <li><b>Wrap.</b> The crates close.</li>
+    <li><b>Drift — WATCH CLOSELY → TURBO DRIFT!</b> The crates move around the arena, slowly at first and then fast. Keep your eyes on the good ones.</li>
+    <li><b>Pick.</b> Click or tap <b>3 crates</b> before the timer runs out.</li>
+  </ol>
+
+  <h3>Rules</h3>
+  <ul>
+    <li><b>Lives:</b> Start with <b>3 lives</b>. Each red bug costs one life. There are no refills.</li>
+    <li><b>Collection:</b> Tools you rescue never come back in later waves. Rescue <b>20/20</b> to win.</li>
+    <li><b>X-Ray Scan (<kbd>Space</kbd>):</b> Collect <b>3 Gold Coins</b> to charge a scan. It shows inside every closed crate for <b>1.5 s</b>.</li>
+    <li><b>Between waves:</b> Watch for the next wave number. After the last tool, you’ll see “Vault complete!”</li>
+    <li><b>Clock pickups</b> add time. Later waves have more crates (from 5 up to 8), shorter windows and faster movement.</li>
+  </ul>
+
+  <h3>Controls</h3>
+  <table>
+    <tr><th>Action</th><th>Mouse / Touch</th><th>Keyboard</th></tr>
+    <tr><td>Start / Play again</td><td><b>PLAY → START</b> or <b>PLAY AGAIN</b></td><td><kbd>Enter</kbd></td></tr>
+    <tr><td>Pick a crate</td><td>Click or tap the crate</td><td>—</td></tr>
+    <tr><td>X-Ray Scan</td><td>X-Ray button</td><td><kbd>Space</kbd></td></tr>
+    <tr><td>Pause / Resume</td><td>Tutorial → RESUME</td><td>Esc to resume</td></tr>
+    <tr><td>Mute / Unmute</td><td>Speaker button</td><td><kbd>M</kbd></td></tr>
+  </table>
+
+  <div class="box"><b>Booth tip:</b> Open the game with <code>?view=board</code> on a second monitor to show the live
+    <b>Spectator Board</b> and Booth Top 10. Press M to mute its victory music. Choose Back to start on the results screen to skip the countdown.</div>
+</section>
+
+<section class="page">
+  <h2>Screenshots</h2>
+  <div class="grid">
+    <figure>
+      <img src="../devpost-media/01-reveal-phase.png" alt="Reveal phase">
+      <figcaption><b>Reveal:</b> the crates open to show tools, coins, pickups and Bugs.</figcaption>
+    </figure>
+    <figure>
+      <img src="../devpost-media/02-fast-drift-trails.png" alt="Turbo Drift">
+      <figcaption><b>Turbo Drift:</b> the crates move with motion trails.</figcaption>
+    </figure>
+    <figure>
+      <img src="../devpost-media/03-xray-scan.png" alt="X-Ray Scan">
+      <figcaption><b>X-Ray Scan:</b> a scan that shows what is inside the closed crates.</figcaption>
+    </figure>
+    <figure>
+      <img src="../devpost-media/04-victory-vault-20.png" alt="Victory screen">
+      <figcaption><b>100% Victory:</b> all 20 tools restored, with initials entry for the Top 10.</figcaption>
+    </figure>
+  </div>
+  <figure style="margin:10px auto 8px; width:72%">
+    <img src="../devpost-media/05-spectator-board.png" alt="Spectator board">
+    <figcaption><b>Spectator Board (<code>?view=board</code>):</b> the second-screen leaderboard, synced offline.</figcaption>
+  </figure>
+  <p class="small">JetBrains, the JetBrains logo, and all JetBrains product names and logos are trademarks of JetBrains s.r.o.
+    Product icons are from the official <code>@jetbrains/logos</code> package. All audio is CC0 or generated procedurally.</p>
+</section>
+
+</body>
+</html>
