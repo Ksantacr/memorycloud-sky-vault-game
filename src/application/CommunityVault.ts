@@ -24,3 +24,11 @@ export class CommunityVault {
 }
 
 export type CommunityProgress = ReturnType<CommunityVault['progress']>
+
+export interface CommunitySyncStatus {
+  readonly pending: number
+  readonly rejected: number
+  readonly offline: boolean
+  readonly retrying: boolean
+  readonly temporary: boolean
+}

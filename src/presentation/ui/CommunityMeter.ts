@@ -1,4 +1,4 @@
-import type { CommunityProgress } from '../../application/CommunityVault'
+import type { CommunityProgress, CommunitySyncStatus } from '../../application/CommunityVault'
 import { createElement } from './format'
 
 const SKIES = ['Storm', 'First Light', 'Clear Skies', 'Sunset', 'Golden Sky']
@@ -35,14 +35,25 @@ export class CommunityMeter {
     this.element.classList.toggle('is-unlocked', previous !== undefined && Number(previous) < milestones)
   }
 
-  updateGlobal(progress: CommunityProgress | undefined, status: string): void {
+  updateGlobal(progress: CommunityProgress | undefined, status: CommunitySyncStatus): void {
     this.label.textContent = 'Global Community Vault'
+    const notice = syncNotice(status)
     if (!progress) {
       this.count.textContent = '—'
-      this.hint.textContent = status === 'Anonymous' ? 'Connecting…' : status
+      this.hint.textContent = notice || 'Connecting…'
       return
     }
     this.update(progress, false)
-    this.hint.textContent = status === 'Anonymous' ? 'Anonymous · ' + this.hint.textContent : status
+    this.hint.textContent = notice || 'Anonymous · ' + this.hint.textContent
   }
+}
+
+function syncNotice(status: CommunitySyncStatus): string {
+  const parts = []
+  if (status.offline) parts.push('Offline')
+  if (status.retrying && !status.offline) parts.push('Retrying')
+  if (status.pending) parts.push(`${status.pending} pending`)
+  if (status.pending && status.temporary) parts.push('this tab only')
+  if (status.rejected) parts.push(`${status.rejected} rejected`)
+  return parts.join(' · ')
 }

@@ -68,13 +68,28 @@ test('Global Vault counts a disconnected rescue across browsers without score op
   await page.route('**/api/community', route => route.abort())
   await clickCrateOnCanvas(page, state.crates.find(c => c.content.kind === 'collectible')!.id)
   expect((await getState(page)).rescuedToolIds).toHaveLength(1)
+  await page.route('**/api/community', route => route.request().method() === 'PUT'
+    ? route.fulfill({ status: 429 })
+    : route.continue())
   await page.reload()
   const player = page.locator('[data-testid=community-vault]:visible')
   await expect(player).toContainText('1 pending')
+  await expect(player).toContainText('Retrying')
+  await expect(player).toContainText(initial.total.toLocaleString('en-US') + ' / 1,000')
   await page.unroute('**/api/community')
   const updated = (initial.total + 1).toLocaleString('en-US') + ' / 1,000'
   await expect(meter).toContainText(updated, { timeout: 20000 })
   await expect(player).toContainText(updated)
+  await expect(player).not.toContainText('pending')
+  await expect(player).toContainText('Anonymous · ')
+  const replays: string[] = []
+  page.on('request', request => {
+    if (request.method() === 'PUT' && request.url().endsWith('/api/community')) replays.push(request.url())
+  })
+  await page.reload()
+  await expect(player).toContainText(updated)
+  await expect(player).not.toContainText('pending')
+  expect(replays).toEqual([])
   expect(scores).toEqual([])
   await board.close()
 })

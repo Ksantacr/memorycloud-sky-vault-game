@@ -1,9 +1,9 @@
-import { CommunityVault, type CommunityProgress } from '../application/CommunityVault'
+import { CommunityVault, type CommunityProgress, type CommunitySyncStatus } from '../application/CommunityVault'
 
 const PREFIX = 'memorycloud.rescue.v1.'
 const KEY = /^memorycloud\.rescue\.v1\.[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 const ENDPOINT = '/api/community'
-type Render = (progress: CommunityProgress | undefined, status: string) => void
+type Render = (progress: CommunityProgress | undefined, status: CommunitySyncStatus) => void
 
 // Generate a fresh receipt per pickup, including on HTTP LAN previews.
 function receipt(): string {
@@ -17,7 +17,10 @@ function receipt(): string {
 export class GlobalCommunityVault {
   private readonly pending = new Set<string>()
   private total?: number
-  private syncing = false
+  private reading = false
+  private sending = false
+  private retrying = false
+  private rejected = 0
   private offline = false
   private temporary = false
   private render?: Render
@@ -35,7 +38,7 @@ export class GlobalCommunityVault {
   watch(render: Render): () => void {
     this.render = render
     this.publish()
-    void this.sync()
+    this.sync()
     const timer = window.setInterval(this.sync, 5000)
     window.addEventListener('online', this.sync)
     return () => {
@@ -55,53 +58,78 @@ export class GlobalCommunityVault {
       this.temporary = true
     }
     this.publish()
-    void this.sync()
+    if (!this.retrying) void this.flush()
   }
 
-  private readonly sync = async (): Promise<void> => {
-    if (this.syncing) return
-    this.syncing = true
+  private readonly sync = (): void => {
+    void this.refresh()
+    void this.flush()
+  }
+
+  private async refresh(): Promise<void> {
+    if (this.reading) return
+    this.reading = true
     try {
-      if (!this.pending.size) await this.exchange()
-      for (const id of this.pending) await this.deliver(id)
+      await this.exchange()
     } catch {
       this.offline = true
     } finally {
-      this.syncing = false
+      this.reading = false
       this.publish()
     }
   }
 
+  private async flush(): Promise<void> {
+    if (this.sending || !this.pending.size) return
+    this.sending = true
+    try {
+      for (const id of this.pending) await this.deliver(id)
+    } catch {
+      this.retrying = true
+      this.publish()
+    } finally {
+      this.sending = false
+    }
+  }
+
   private async deliver(id: string): Promise<void> {
-    await this.exchange(id)
+    const result = await this.exchange(id)
+    if (result === 'rejected') this.rejected += 1
+    this.retrying = false
     this.pending.delete(id)
     try {
       localStorage.removeItem(PREFIX + id)
     } catch {
       this.temporary = true
     }
+    this.publish()
   }
 
-  private async exchange(id?: string): Promise<void> {
+  private async exchange(id?: string): Promise<'confirmed' | 'rejected'> {
     const response = await fetch(ENDPOINT, {
       method: id ? 'PUT' : 'GET',
       headers: id ? { 'X-Rescue-Id': id } : {},
       credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
       cache: 'no-store', signal: AbortSignal.timeout(4000),
     })
+    // Only a malformed receipt is terminal. Keep throttled and failed writes for retry.
+    if (id && response.status === 400) return 'rejected'
     if (!response.ok) throw new Error('Vault unavailable')
     const { total } = await response.json()
     if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid total')
     this.total = Math.max(this.total ?? 0, total)
     this.offline = false
+    return 'confirmed'
   }
 
   private publish(): void {
-    const pending = this.pending.size
-    const state = this.offline ? 'Offline' : 'Anonymous'
-    const suffix = this.temporary ? ' · this tab only' : ''
-    const status = pending ? `${state} · ${pending} pending${suffix}` : state
     const progress = this.total === undefined ? undefined : new CommunityVault(this.total).progress()
-    this.render?.(progress, status)
+    this.render?.(progress, {
+      pending: this.pending.size,
+      rejected: this.rejected,
+      offline: this.offline,
+      retrying: this.retrying,
+      temporary: this.temporary,
+    })
   }
 }
