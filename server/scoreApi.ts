@@ -84,7 +84,7 @@ function errorCategory(error: unknown) {
   return 'database'
 }
 
-function clientQuota() {
+export function clientQuota() {
   const counts = new Map<string, number>()
   let resetAt = 0
   return (client: string) => {

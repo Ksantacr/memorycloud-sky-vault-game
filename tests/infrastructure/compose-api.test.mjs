@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import config from '../../compose.vite.mjs'
 import scores from '../../api/scores.ts'
+import community from '../../api/community.ts'
 
 const server = createServer()
 let endpoint
@@ -18,6 +19,16 @@ beforeAll(async () => {
 
 afterEach(() => vi.restoreAllMocks())
 afterAll(() => { server.close() })
+
+it('routes an anonymous receipt independently from score authorization', async () => {
+  const id = crypto.randomUUID()
+  vi.spyOn(community, 'fetch').mockImplementation(async request =>
+    Response.json([request.method, request.headers.get('x-rescue-id'), request.headers.get('authorization')]))
+  const result = await fetch(new URL('/api/community', endpoint), {
+    method: 'PUT', headers: { 'X-Rescue-Id': id, Authorization: 'Bearer unused' },
+  })
+  expect(await result.json()).toEqual(['PUT', id, null])
+})
 
 it('returns 400 for a GET with a body that Fetch cannot represent', async () => {
   const req = request(endpoint, { method: 'GET', headers: { 'content-length': '1' } })

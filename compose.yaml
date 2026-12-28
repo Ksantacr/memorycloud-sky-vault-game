@@ -23,6 +23,7 @@ services:
     volumes:
       - ./server/migrate.sql:/schema/migrate.sql:ro
       - ./server/runs.sql:/schema/runs.sql:ro
+      - ./server/community.sql:/schema/community.sql:ro
     command: ["psql", "-X", "-h", "db", "-U", "vault", "-d", "vault", "-v", "ON_ERROR_STOP=1", "-1", "-f", "/schema/migrate.sql"]
 
   web:
@@ -36,6 +37,7 @@ services:
     environment:
       DATABASE_URL: postgres://vault:local-only@db:5432/vault
       VITE_SCORES_URL: /api/scores
+      VITE_GLOBAL_VAULT: "true"
     volumes:
       - ./package.json:/app/package.json:ro
       - ./package-lock.json:/app/package-lock.json:ro

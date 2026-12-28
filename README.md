@@ -40,11 +40,13 @@ At 20/20, the camera sweeps over the restored arena and the tools appear in the 
 
 ## Cloud9 Community Vault
 
-One booth, one shared goal: **rescue 1,000 tools**. Every tool counts immediately, even if the player loses or skips initials. The same tool can count again in a new run. Individual scores and the Top 10 stay separate.
+One shared goal: **rescue 1,000 tools**. Every rescue counts, even on a loss or without initials. A new run can rescue the same tools again.
 
-Open one player window and a second window at `?view=board` in the same browser profile and origin. The title and results screens show the shared total; spectators can watch it grow during play. The meter unlocks **First Light**, **Clear Skies**, **Sunset** and **Golden Sky** at 250, 500, 750 and 1,000 rescues. The count keeps growing after completion.
+**Global Community Vault:** On a configured server, every rescue automatically sends one anonymous receipt, even with Online run unchecked. Other devices refresh within about five seconds on a healthy connection. The meter shows confirmed progress and flags pending rescues during outages. Score submission is separate and optional.
 
-Use a dedicated browser profile per event. See [Community Vault operation and future multi-booth design](docs/community-vault.md) for storage limits and the proposed upgrade path.
+**Offline booth:** Static builds keep a browser-local counter. Open `?view=board` in the same browser profile and origin for live gameplay and Booth Top 10. Only the global rescue meter spans devices. The meter unlocks **First Light**, **Clear Skies**, **Sunset** and **Golden Sky** at 250, 500, 750 and 1,000 rescues. The count keeps growing after completion.
+
+See [Community Vault setup](docs/community-vault.md) for hosted configuration, privacy, retries and verification.
 
 ## The 20 JetBrains Collectibles
 

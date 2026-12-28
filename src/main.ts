@@ -1,6 +1,7 @@
 import { SoundButton } from './presentation/ui/SoundButton'
 import { OnlineRun, scoresEndpoint } from './infrastructure/OnlineRun'
 import { CommunityVault } from './application/CommunityVault'
+import { GlobalCommunityVault } from './infrastructure/GlobalCommunityVault'
 import { COMMUNITY_KEY, LocalCommunityVault } from './infrastructure/storage/LocalCommunityVault'
 import { MemoryCloudSession, createSeededRandom } from './application/MemoryCloudSession'
 import type { RandomPort } from './application/ports'
@@ -78,6 +79,7 @@ function createRandomSource(params: URLSearchParams): RandomPort {
 }
 
 const communityStore = new LocalCommunityVault()
+const globalVault = import.meta.env.VITE_GLOBAL_VAULT === 'true' ? new GlobalCommunityVault() : undefined
 
 function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => void {
   const repository = new LocalLeaderboardRepository()
@@ -102,10 +104,12 @@ function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => 
   root.appendChild(board.element)
 
   const refreshCommunity = (): void => {
+    if (globalVault) return
     const vault = new CommunityVault(communityStore.load())
     board.community.update(vault.progress(), communityStore.temporary)
   }
   refreshCommunity()
+  const stopVault = globalVault?.watch((progress, status) => board.community.updateGlobal(progress, status))
   const handleStorage = (event: StorageEvent): void => {
     if (event.key === COMMUNITY_KEY) return refreshCommunity()
     if (event.key === null) refreshCommunity()
@@ -116,6 +120,7 @@ function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => 
 
   return () => {
     window.removeEventListener('storage', handleStorage)
+    stopVault?.()
     window.clearInterval(soundTimer)
     window.removeEventListener('keydown', onKey)
     sound.dispose()
@@ -248,19 +253,25 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     endScreen.update(state)
   }
 
-  const community = new CommunityVault(communityStore.load())
+  const community = new CommunityVault(globalVault ? 0 : communityStore.load())
   const refreshCommunity = (): void => {
     const progress = community.progress()
     titleScreen.community.update(progress, communityStore.temporary)
     endScreen.community.update(progress, communityStore.temporary)
   }
-  refreshCommunity()
+  const stopVault = globalVault?.watch((progress, status) => {
+    titleScreen.community.updateGlobal(progress, status)
+    endScreen.community.updateGlobal(progress, status)
+  })
+  if (!globalVault) refreshCommunity()
+  const contribute = (): void => {
+    if (globalVault) return globalVault.contribute()
+    communityStore.save(community.progress().total)
+    refreshCommunity()
+  }
   const unsubscribe = session.subscribe((event) => {
     if (event.type === 'reset-to-title') online = undefined
-    if (community.accept(event)) {
-      communityStore.save(community.progress().total)
-      refreshCommunity()
-    }
+    if (community.accept(event)) contribute()
     audio.handleEvent(event)
     scene.handleEvent(event)
   })
@@ -403,6 +414,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     removeUnlockListeners()
     document.removeEventListener('visibilitychange', handleVisibilityChange)
     unsubscribe()
+    stopVault?.()
     delete window.__memoryCloudTelemetry
     hud.dispose()
     titleScreen.dispose()

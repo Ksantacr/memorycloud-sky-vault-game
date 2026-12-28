@@ -7,3 +7,9 @@ SELECT NOT EXISTS (SELECT FROM vault_migrations WHERE version = 1) AS install_ru
   \ir runs.sql
   INSERT INTO vault_migrations VALUES (1);
 \endif
+
+SELECT NOT EXISTS (SELECT FROM vault_migrations WHERE version = 2) AS install_community \gset
+\if :install_community
+  \ir community.sql
+  INSERT INTO vault_migrations VALUES (2);
+\endif

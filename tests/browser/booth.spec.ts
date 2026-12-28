@@ -45,6 +45,40 @@ interface ErrorTracker {
 
 test.describe.configure({ mode: 'serial' })
 
+declare const process: { env: { VAULT_GLOBAL_E2E?: string } }
+
+test('Global Vault counts a disconnected rescue across browsers without score opt-in', async ({ page, browser }) => {
+  test.skip(process.env.VAULT_GLOBAL_E2E !== '1', 'Requires the isolated local community API')
+  test.setTimeout(90_000)
+  const host = 'http://127.0.0.1:4176/'
+  const board = await browser.newPage()
+  const scores: string[] = []
+  page.on('request', request => {
+    if (request.url().includes('/api/scores')) scores.push(request.url())
+  })
+  await board.goto(host + '?view=board')
+  const meter = board.getByTestId('community-vault')
+  await expect(meter).toContainText('Global Community Vault')
+  const initial = await (await page.request.get(host + 'api/community')).json()
+  await expect(meter).toContainText(initial.total.toLocaleString('en-US') + ' / 1,000')
+  await page.goto(host + '?seed=42&testClock=1')
+  await page.getByTestId('btn-play').click()
+  await page.getByTestId('btn-start').click()
+  const state = await advanceUntilPhase(page, 'pick')
+  await page.route('**/api/community', route => route.abort())
+  await clickCrateOnCanvas(page, state.crates.find(c => c.content.kind === 'collectible')!.id)
+  expect((await getState(page)).rescuedToolIds).toHaveLength(1)
+  await page.reload()
+  const player = page.locator('[data-testid=community-vault]:visible')
+  await expect(player).toContainText('1 pending')
+  await page.unroute('**/api/community')
+  const updated = (initial.total + 1).toLocaleString('en-US') + ' / 1,000'
+  await expect(meter).toContainText(updated, { timeout: 20000 })
+  await expect(player).toContainText(updated)
+  expect(scores).toEqual([])
+  await board.close()
+})
+
 async function setupOfflineAndErrorTracking(page: Page): Promise<ErrorTracker> {
   const tracker: ErrorTracker = {
     pageErrors: [],

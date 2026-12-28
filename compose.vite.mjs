@@ -1,9 +1,16 @@
 import { defineConfig } from 'vite'
 import scores from './api/scores.ts'
+import community from './api/community.ts'
 
-function scoreRequest(req) {
+const routes = new Map([
+  ['/api/scores', scores],
+  ['/api/community', community],
+])
+
+function apiRequest(req, api) {
   const headers = new Headers()
-  for (const key of ['authorization', 'content-type']) {
+  const allowed = api === scores ? ['authorization', 'content-type'] : ['x-rescue-id']
+  for (const key of allowed) {
     if (req.headers[key]) headers.set(key, req.headers[key])
   }
   const init = { method: req.method, headers }
@@ -14,15 +21,15 @@ function scoreRequest(req) {
   return new Request(`http://localhost${req.url}`, init)
 }
 
-async function serveScores(req, res) {
+async function serve(req, res, api) {
   let request
   try {
-    request = scoreRequest(req)
+    request = apiRequest(req, api)
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
     return res.writeHead(400).end()
   }
-  const response = await scores.fetch(request)
+  const response = await api.fetch(request)
   const body = Buffer.from(await response.arrayBuffer())
   res.writeHead(response.status, Object.fromEntries(response.headers))
   res.end(body)
@@ -39,8 +46,9 @@ export default defineConfig({
     name: 'local-scores',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.url.split('?')[0] !== '/api/scores') return next()
-        serveScores(req, res).catch(() => handlerFailure(req, res))
+        const api = routes.get(req.url.split('?')[0])
+        if (!api) return next()
+        serve(req, res, api).catch(() => handlerFailure(req, res))
       })
     },
   }],

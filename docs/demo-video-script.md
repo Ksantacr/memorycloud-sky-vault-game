@@ -30,7 +30,7 @@
 | **0:42 – 1:05** | Wave 3–4: pick a Bug once (heart lost, screen shake), then collect a 3rd coin and press **Space** for the X-Ray Scan. | "Pick a Bug and you lose a life. You get three lives for the entire run. Gold coins charge the X-Ray Scanner: three coins, press Space, and you can see inside every crate for a moment." |
 | **1:05 – 1:20** | Open **Tutorial** during a pick. Show the frozen timer, select **RESUME**, then finish the wave and show the next-wave message. | "Need a reminder? The guide pauses the game. This red bug always costs a life. Finish your three picks and watch for the next wave." |
 | **1:20 – 1:40** | Victory run: vault at 19/20 → final rescue → **VICTORY — SKY VAULT COMPLETE** with all 20 tool tiles. Type initials and click **SAVE**. | "Rescued tools never come back, so every wave gets you closer to twenty out of twenty. Finish under three minutes for a speed bonus. Then you save your initials to the Booth Top 10." |
-| **1:40 – 2:00** | Cut to the spectator board after saving. Highlight the new rank and Community Vault meter. Return to the title screen and show the same total. | "Every rescue counts toward the booth’s goal of a thousand, even if you lose. The next player picks up where you left off. The board and Top 10 work offline. Online runs can verify scores separately, but the Community Vault stays on this computer." |
+| **1:40 – 2:00** | On the global build, show a phone rescue and the updated meter on the board. Highlight the separate Booth Top 10. | "Every rescue counts toward our shared goal of a thousand, even if you lose. Players on different devices contribute automatically and anonymously. If the connection drops, keep playing. Your rescues sync when it returns. Saving a score is optional." |
 | **2:00 – 2:30** | Show a real JetBrains Air session, the tutorial pause logic in Rider and the matching browser test. Cut back to the frozen timer and resume play. | "What happens if a first-time player needs help while the clock is running? We used JetBrains Air and Rider to work through that problem. Opening the tutorial pauses the round. Here is the test that checks the timer, and here is the same moment in the game. The player can read without losing time." |
 | **2:30 – 2:40** | Back to the title screen. On-screen text: the live demo URL and the repo URL. | "MemoryCloud: Sky Vault. Track the crates. Dodge the Bugs. Restore one hundred percent. Thanks for watching!" |
 
@@ -45,7 +45,7 @@ MemoryCloud: Sky Vault — Cloud9 x JetBrains Hackathon 2026 Demo
 
 **Description**
 ```text
-MemoryCloud: Sky Vault is a 3D arcade memory game for the Cloud9 x JetBrains event booth (Category 3: Event Mini Game). Play offline and contribute to the local Community Vault. Builds with a scores service also offer opt-in online score verification.
+MemoryCloud: Sky Vault is a 3D arcade memory game for the Cloud9 x JetBrains event booth (Category 3: Event Mini Game). Rescue tools together in the Global Community Vault or play at an offline booth. Score submission is optional.
 
 A storm glitch locked all 20 JetBrains tools in Cloud9's Sky Vault. Track drifting crates, dodge Glitch Bugs, trigger X-Ray Scans and restore 100%.
 

@@ -6,6 +6,7 @@ const SKIES = ['Storm', 'First Light', 'Clear Skies', 'Sunset', 'Golden Sky']
 export class CommunityMeter {
   readonly element = createElement('section', 'community-meter')
   private readonly count = createElement('strong', 'community-count')
+  private readonly label = createElement('strong', 'community-label', 'Cloud9 Community Vault')
   private readonly track = document.createElement('progress')
   private readonly hint = createElement('span', 'community-hint')
 
@@ -13,7 +14,7 @@ export class CommunityMeter {
     this.element.dataset.testid = 'community-vault'
     this.track.setAttribute('aria-label', 'Community tools rescued')
     this.element.append(
-      createElement('strong', 'community-label', 'Cloud9 Community Vault'),
+      this.label,
       this.count,
       this.track,
       this.hint,
@@ -32,5 +33,16 @@ export class CommunityMeter {
       : SKIES[milestones] + ' · ' + (next - total) + ' rescues to ' + SKIES[milestones + 1]
     this.hint.textContent = temporary ? 'This window only · ' + status : status
     this.element.classList.toggle('is-unlocked', previous !== undefined && Number(previous) < milestones)
+  }
+
+  updateGlobal(progress: CommunityProgress | undefined, status: string): void {
+    this.label.textContent = 'Global Community Vault'
+    if (!progress) {
+      this.count.textContent = '—'
+      this.hint.textContent = status === 'Anonymous' ? 'Connecting…' : status
+      return
+    }
+    this.update(progress, false)
+    this.hint.textContent = status === 'Anonymous' ? 'Anonymous · ' + this.hint.textContent : status
   }
 }
