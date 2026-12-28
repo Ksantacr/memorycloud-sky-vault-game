@@ -28,6 +28,10 @@ Select **PLAY** to open the tutorial, then **START** to begin. During a run, **T
 
 ---
 
+### Clutch Mode
+
+With one heart left, a double heartbeat, amber frame and Air-9 warning signal Clutch Mode. The timer, controls and scoring stay the same.
+
 ### Dynamic Sky Restoration
 
 Your run starts under storm clouds. Between waves the sky clears at 5 rescues, catches the sunrise at 10, turns bright blue at 15 and glows turquoise at 20. A new run starts a new storm, independent of the booth total.

@@ -165,7 +165,7 @@ export class HybridAudioEngine implements AudioPort {
         if (event.source === 'scan') this.playXRayActivated()
         break
       case 'bug-hit':
-        this.playBugHit()
+        this.playBugHit(event.livesRemaining === 1)
         break
       case 'wave-cleared':
         this.playWaveCleared(event.flawless)
@@ -890,7 +890,16 @@ export class HybridAudioEngine implements AudioPort {
     })
   }
 
-  private playBugHit(): void {
+  private playHeartbeat(start: number): void {
+    for (const offset of [0, 0.18]) {
+      this.startTone({
+        type: 'sine', startFreq: 112, endFreq: 58,
+        startTime: start + offset, duration: 0.15, peakGain: 0.19, attack: 0.01,
+      })
+    }
+  }
+
+  private playBugHit(lastLife: boolean): void {
     if (!this.canPlaySfx() || this.context === null) {
       return
     }
@@ -918,6 +927,7 @@ export class HybridAudioEngine implements AudioPort {
     })
 
     const glitchPitches: readonly number[] = [420, 195, 510, 140]
+    if (lastLife) this.playHeartbeat(now + 0.28)
     glitchPitches.forEach((freq, idx) => {
       this.startTone({
         type: 'square',

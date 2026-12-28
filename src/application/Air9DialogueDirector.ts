@@ -194,7 +194,7 @@ export class Air9DialogueDirector {
       return null
     }
     const line =
-      livesRemaining === 1 ? 'Bug hit! Last heart — focus!' : 'Bug hit! Stay sharp!'
+      livesRemaining === 1 ? 'Last heart! Trust your memory.' : 'Bug hit! Stay sharp!'
     return speech(line, 'alarmed', PRIORITY_CRITICAL)
   }
 

@@ -365,6 +365,7 @@ test.describe('MemoryCloud Booth Verification', () => {
       if (bugCrate) {
         await clickCrateOnCanvas(page, bugCrate.id)
         state = await getState(page)
+        if (state.lives === 1) await expect(page.getByText('CLUTCH MODE', { exact: true })).toBeVisible()
         if (state.phase === 'gameover') {
           break
         }
@@ -380,6 +381,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(state.lives).toBe(0)
     expect(state.phase).toBe('gameover')
     expect(state.endReason).toBe('lives-depleted')
+    await expect(page.getByText('CLUTCH MODE', { exact: true })).toBeHidden()
     await page.getByTestId('btn-home').focus()
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('btn-play')).toBeVisible()

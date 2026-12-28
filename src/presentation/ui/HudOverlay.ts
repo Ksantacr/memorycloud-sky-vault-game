@@ -1,4 +1,5 @@
 import { SoundButton } from './SoundButton'
+import './clutch.css'
 import type { AudioUiState } from '../../application/ports'
 import type { Air9SpeechDto, GameViewState } from '../../domain/types'
 import { createAir9Avatar, type Air9AvatarHandle } from './Air9Avatar'
@@ -35,6 +36,7 @@ export class HudOverlay {
   private readonly speechEl: HTMLElement
   private readonly centerEl: HTMLElement
   private readonly livesEl: HTMLElement
+  private readonly clutch = createElement('span', 'clutch-banner', 'CLUTCH MODE')
   private readonly livesCountEl: HTMLElement
   private readonly waveEl: HTMLElement
   private readonly scoreEl: HTMLElement
@@ -171,10 +173,15 @@ export class HudOverlay {
     this.sound = new SoundButton(callbacks.onToggleMute)
     right.append(this.xRayBtn, this.tutorialBtn, this.sound.element)
     topBar.append(left, this.centerEl, right)
-    this.element.append(topBar)
+    this.clutch.setAttribute('role', 'status')
+    this.clutch.hidden = true
+    this.element.append(topBar, this.clutch)
   }
 
   update(state: GameViewState, speech: Air9SpeechDto | null, audioState: AudioUiState): void {
+    const clutch = state.lives === 1 && isActivePhase(state.phase)
+    this.clutch.hidden = !clutch
+    this.element.classList.toggle('is-clutch', clutch)
     if (state.phase === 'title') {
       this.element.classList.remove('is-hidden', 'is-compact')
       this.element.classList.add('is-title')
