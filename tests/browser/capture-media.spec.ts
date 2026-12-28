@@ -252,7 +252,12 @@ test.describe('Devpost Booth Media Capture (3:2 1500x1000)', () => {
     await page.getByTestId('input-initials').fill('C9X')
     await page.getByTestId('btn-save-score').click()
     await expect(page.getByTestId('saved-notice')).toBeVisible()
-    await page.waitForTimeout(350)
+    await page.getByTestId('vault-grid').evaluate(async grid => {
+      const arrivals = grid.getAnimations({ subtree: true }).filter(animation =>
+        animation instanceof CSSAnimation && animation.animationName === 'dock-tool',
+      )
+      await Promise.all(arrivals.map(animation => animation.finished))
+    })
     await waitFrames(page, 6)
     await saveMediaScreenshot(page, '04-victory-vault-20.png')
 

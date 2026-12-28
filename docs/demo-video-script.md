@@ -15,6 +15,7 @@
 - [ ] Rider open on the project, with `src/domain/`, `AI_SHOWCASE.md` and a terminal ready.
 - [ ] Recorder: OBS (1080p, 60 fps). Record **game audio** on its own track, and the voiceover separately.
 - [ ] Practice a run until you can reach Wave 3–4 with a coin charge, and record one full 20/20 run for the Victory shot.
+- [ ] Capture the sky at 0, 5, 10, 15 and 20 rescues. Cut between matching angles during the wave explanation. Show the last-heart Clutch Mode cue during the lives segment and keep the SKY RESTORED transition before the results shot.
 
 > Tip: record gameplay first and the voiceover afterwards over the edited footage. This is much easier than talking while playing.
 
