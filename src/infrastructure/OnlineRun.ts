@@ -1,6 +1,8 @@
 import { createSeededRandom } from '../application/MemoryCloudSession'
 import type { LeaderboardEntry } from '../domain/types'
 
+const REPLAY_TICK_MS = 10
+
 export function scoresEndpoint(path: unknown): string | undefined {
   if (typeof path !== 'string' || !/^\/(?![\/\\])/.test(path)) return
   const url = new URL(path, location.origin)
@@ -35,7 +37,7 @@ export class OnlineRun {
   // Carry partial frames forward so every accepted pick lands on a replay tick.
   ticks(deltaMs: number): number {
     this.remainder += deltaMs
-    const whole = Math.floor(this.remainder / 10) * 10
+    const whole = Math.floor(this.remainder / REPLAY_TICK_MS) * REPLAY_TICK_MS
     this.remainder -= whole
     return whole
   }
