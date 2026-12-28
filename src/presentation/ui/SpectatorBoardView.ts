@@ -38,20 +38,18 @@ export class SpectatorBoardView {
     const content = createElement('div', 'board-content')
 
     const header = createElement('header', 'board-header')
-    const titleGroup = createElement('div', 'board-title-group')
-    titleGroup.append(
+    header.append(
       createElement('h1', 'board-heading', 'MEMORYCLOUD: SKY VAULT — LIVE BOOTH BOARD'),
     )
-    const metaRow = createElement('div', 'board-meta-row')
-    metaRow.append(options.soundControl)
-    titleGroup.append(metaRow)
 
+    const actions = createElement('div', 'board-actions')
     const backLink = createElement('a', 'mc-btn mc-btn-primary board-back-link', '← Back to Play')
     backLink.dataset.backPlay = ''
     backLink.href = './'
     backLink.setAttribute('data-testid', 'link-back-play')
+    actions.append(backLink, options.soundControl)
 
-    header.append(titleGroup, backLink)
+    header.append(actions)
 
     this.liveBarEl = createElement('div', 'board-live-bar')
     this.liveBarEl.setAttribute('data-testid', 'board-live-status')
