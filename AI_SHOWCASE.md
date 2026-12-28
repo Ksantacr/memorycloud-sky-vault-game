@@ -2,7 +2,8 @@
 
 > **Bonus Prize Submission — Best AI-Powered Workflow Story**  
 > **Primary Category:** Category 3 — Event Mini Game (*Cloud9 x JetBrains: Sky's The Limit Hackathon 2026*)  
-> **Repository:** [github.com/Ksantacr/memorycloud-sky-vault-game](https://github.com/Ksantacr/memorycloud-sky-vault-game)
+> **Repository:** [github.com/Ksantacr/memorycloud-sky-vault-game](https://github.com/Ksantacr/memorycloud-sky-vault-game)  
+> **Live Demo:** [memorycloud-sky-vault.vercel.app](https://memorycloud-sky-vault.vercel.app/) ([Spectator Board](https://memorycloud-sky-vault.vercel.app/?view=board))
 
 Before writing a single line of TypeScript for **MemoryCloud: Sky Vault**, we had already seen what happens when you rush into AI code generation without a locked design: two earlier prototype attempts collapsed under generic flat UI cards, low-juice interactions, and brittle coupling between rendering and game state.
 
@@ -24,7 +25,7 @@ For the final build, we paired **JetBrains Rider** (our primary IDE workspace in
 
 ---
 
-## Our 6-Phase JetBrains Rider + Air Workflow
+## Our 7-Phase JetBrains Rider + Air Workflow
 
 ### Phase 1: Structured 4-Round `/grill-me` Design Interview
 Instead of prompting *"make me a memory game,"* we ran a structured 4-round `/grill-me` specification interview inside **JetBrains Air** to lock every gameplay invariant before scaffolding:
@@ -66,6 +67,8 @@ src/
 ├── infrastructure/  # HybridAudioEngine (Web Audio + CC0 MP3s), LocalLeaderboardRepository,
 │                    # BroadcastChannelSync, @jetbrains/logos asset registry
 └── presentation/    # Three.js SkyVaultScene (ACES Filmic + Bloom + VFX) & responsive Glassmorphism UI
+api/                 # Vercel Node 22 Web Fetch handlers (/api/community, /api/scores)
+server/              # PostgreSQL/Neon schema migrations, replay verification, shared request-body guard
 ```
 
 1. **Domain & Application Track:** Immutable Value Objects (`Lives`, `Score`, `ScanCharge`, `CountdownClock`, `CratePosition`, `PlayerInitials`), First-Class Collections (`CollectibleVault`, `WaveCrates`, `Leaderboard`), 4 `DriftTrajectoryStrategy` curves (`GentleCross`, `FigureEight`, `DualRingWeave`, `ProSpiralShuffle`), `DriftPath` + `SeparationSolver`, and `MemoryCloudSession`.
@@ -90,6 +93,15 @@ Using `window.__memoryCloudTelemetry`, we automated both end-to-end offline boot
 
 ![Live Booth Spectator Board](docs/devpost-media/05-spectator-board.png)
 
+### Phase 7: Hosted Global Community Vault, Verified Runs & Production Debugging
+To bridge single-booth play with a public online demo while preserving strict offline fallback, we extended the architecture with serverless APIs on **Vercel** and **Neon PostgreSQL**:
+
+1. **Anonymous Global Vault & Verified Replay (`api/community.ts`, `api/scores.ts`, `server/`):** Added a cross-device 1,000-rescue Global Community Vault backed by idempotent `X-Rescue-Id` receipts and an offline outbox queue (`Offline · N pending`), plus opt-in verified Online Top 10 runs that replay server-seeded picks through the pure `src/domain/` simulation.
+2. **Production Root-Cause Fix — Vercel Empty `ReadableStream` (`server/requestBody.ts`):** Live deployment testing exposed HTTP `400` rejections on bodyless `PUT /api/community` and `POST /api/scores` writes because Vercel's Node 22 Fetch adapter attaches a non-null empty `ReadableStream` to `request.body`. We isolated the runtime difference, introduced `hasRequestBody` with regression tests (`tests/infrastructure/request-body.test.ts`), and confirmed real writes to Neon.
+3. **Branch-First Neon + Vercel CI/CD (`.github/workflows/ci.yml`):** Configured PR verification (`tsc --noEmit`, Vitest, Node 22 ESM import checks for `api/`, Vite production build) paired with isolated Vercel Preview deployments bound to a schema-only Neon `preview` branch so preview testing never modifies `production` data.
+
+![Global Community Vault Progress & Sync States](docs/devpost-media/community-vault-states.png)
+
 ---
 
 ## Human Leadership vs. AI Acceleration
@@ -100,5 +112,6 @@ Using `window.__memoryCloudTelemetry`, we automated both end-to-end offline boot
 | Game feel, real-device playtest critiques (flicker, crossing jumps, audio pitch, mobile HUD) | Hypothesis-driven root-cause probes (`11/32 → 0/32` flicker frames, `DriftPath` solver) |
 | Risk-reward balancing (three nonrenewable lives, non-respawning `20`-tool pace) | Procedural Web Audio synthesis, ACES Filmic + Bloom post-processing, and responsive CSS |
 | Hackathon compliance, offline kiosk constraints, and JetBrains/CC0 attribution hygiene | Vitest domain suites, offline Playwright booth tests, and deterministic 3:2 media capture |
+| Production architecture decisions (Vercel + Neon isolation, zero-secret PR workflow, anonymous privacy boundary) | Isolating Vercel's empty-stream HTTP `400` bug, branch-first Neon schema migrations, and PR CI ESM checks |
 
 The biggest takeaway from building **MemoryCloud: Sky Vault** is that AI engineering tools shine brightest when humans hold the creative and architectural rudder: **lock domain invariants before coding, keep business rules independent of rendering frameworks, and verify every playtest fix with deterministic measurements.**
