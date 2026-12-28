@@ -102,6 +102,32 @@
 </section>
 
 <section class="page">
+  <h2>Global Community Vault</h2>
+  <p>Every rescued JetBrains tool automatically counts anonymously toward a shared <b>1,000-rescue goal</b> across
+    devices — even if the run ends in a loss or you skip saving initials to the leaderboard. No login or score
+    submission is required.</p>
+
+  <figure>
+    <img src="../devpost-media/community-vault-states.png" alt="Global Community Vault progress and offline sync states">
+    <figcaption><b>Community Vault states:</b> progress unlocks four sky milestones from 0% Storm to 100% Golden Sky, while an offline outbox queues pending rescues safely during temporary outages.</figcaption>
+  </figure>
+
+  <table>
+    <tr><th>Rescues</th><th>Milestone</th><th>Visual cue</th></tr>
+    <tr><td>0 – 249</td><td><b>Storm</b></td><td>Baseline storm sky; shows rescues left to First Light</td></tr>
+    <tr><td>250 – 499</td><td><b>First Light</b></td><td>Aqua glow unlocks across the vault meter</td></tr>
+    <tr><td>500 – 749</td><td><b>Clear Skies</b></td><td>Mint accent marks the halfway milestone</td></tr>
+    <tr><td>750 – 999</td><td><b>Sunset</b></td><td>Warm amber glow signals the final stretch</td></tr>
+    <tr><td>1,000+</td><td><b>Golden Sky</b></td><td>Gold completion banner; rescues continue counting past 1,000</td></tr>
+  </table>
+
+  <div class="box"><b>Hosted vs. Offline Booth:</b> Hosted builds (<code>VITE_GLOBAL_VAULT=true</code>) sync anonymous
+    receipts to PostgreSQL and automatically flush queued rescues (<code>Offline · N pending</code>) on reconnect;
+    static offline booths keep a browser-local total (<code>memorycloud.community.v1</code>). Submitting an Online
+    Top 10 score remains separate and optional.</div>
+</section>
+
+<section class="page">
   <h2>Screenshots</h2>
   <div class="grid">
     <figure>
@@ -121,9 +147,9 @@
       <figcaption><b>100% Victory:</b> after the sky clears, the 20 tools appear. Enter initials for the Top 10.</figcaption>
     </figure>
   </div>
-  <figure style="margin:10px auto 8px; width:72%">
+  <figure style="margin:8px auto 6px; width:62%">
     <img src="../devpost-media/05-spectator-board.png" alt="Spectator board">
-    <figcaption><b>Spectator Board (<code>?view=board</code>):</b> the second-screen leaderboard, synced offline.</figcaption>
+    <figcaption><b>Spectator Board (<code>?view=board</code>):</b> second-screen leaderboard showing the Online Top 10 on hosted builds, or synced offline at a booth.</figcaption>
   </figure>
   <p class="small">JetBrains, the JetBrains logo, and all JetBrains product names and logos are trademarks of JetBrains s.r.o.
     Product icons are from the official <code>@jetbrains/logos</code> package. All audio is CC0 or generated procedurally.</p>

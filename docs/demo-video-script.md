@@ -61,7 +61,7 @@ Built with TypeScript, Three.js, Web Audio API and Vite in JetBrains Rider and J
 00:42 Lives and X-Ray Scan
 01:05 Pause, tutorial and next wave
 01:20 Victory and Top 10
-01:40 Community Vault and the offline spectator board
+01:40 Community Vault and the spectator board
 02:00 How we built it
 
 JetBrains, the JetBrains logo, and all JetBrains product names and logos are trademarks of JetBrains s.r.o. All audio is CC0 or generated procedurally.
