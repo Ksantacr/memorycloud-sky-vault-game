@@ -1,5 +1,6 @@
 import type { Sql } from 'postgres'
 import { clientQuota } from './clientQuota.js'
+import { hasRequestBody } from './requestBody.js'
 import { TICKET_LIFETIME_MS, verifyRun } from './verifyRun.js'
 
 export { clientQuota } from './clientQuota.js'
@@ -94,8 +95,7 @@ export function createApi(sql: Sql) {
     try {
       if (request.method === 'GET') return await top(sql)
       if (request.method === 'PUT') return await submit(sql, request)
-      if (request.method === 'POST' && !request.body) return await issue(sql)
-      if (request.method === 'POST') return reply(400)
+      if (request.method === 'POST') return (await hasRequestBody(request)) ? reply(400) : await issue(sql)
       return reply(405)
     } catch (error) {
       console.error('scores', request.method, errorCategory(error))

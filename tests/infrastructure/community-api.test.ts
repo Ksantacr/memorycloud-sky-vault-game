@@ -20,6 +20,15 @@ it.runIf(port)('counts concurrent anonymous rescues once and needs no score tabl
     const id = crypto.randomUUID()
     const replies = await Promise.all([send(id), send(id), send(crypto.randomUUID())])
     expect(replies.map(reply => reply.status)).toEqual([200, 200, 200])
+    const emptyBody = new ReadableStream<Uint8Array>({ start(controller) { controller.close() } })
+    const emptyStreamReply = await api(new Request(url, {
+      method: 'PUT', headers: { 'X-Rescue-Id': id }, body: emptyBody, duplex: 'half',
+    } as RequestInit))
+    expect(emptyStreamReply.status).toBe(200)
+    const withBodyReply = await api(new Request(url, {
+      method: 'PUT', headers: { 'X-Rescue-Id': id }, body: 'x',
+    }))
+    expect(withBodyReply.status).toBe(400)
     expect((await send('1000')).status).toBe(400)
     expect(await (await send(id)).json()).toEqual({ total: 2 })
     expect(await (await api(new Request(url))).json()).toEqual({ total: 2 })

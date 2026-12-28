@@ -52,6 +52,16 @@ async function withRuns(check: (sql: postgres.Sql) => Promise<void>) {
   }
 }
 
+it('rejects POST requests that include a body', async () => {
+  const sql = postgres({ host: '127.0.0.1' })
+  try {
+    const response = await createApi(sql)(new Request(url, { method: 'POST', body: '{}' }))
+    expect(response.status).toBe(400)
+  } finally {
+    await sql.end()
+  }
+})
+
 it.runIf(port)('logs only a safe operation and category for a missing table', () => withRuns(async sql => {
   await sql`drop table ranked_runs`
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -89,7 +99,8 @@ it.runIf(port)('lists only ten results by percentage, score and fastest time', (
 it.runIf(port)('rejects fabricated scores and publishes a verified run exactly once', () =>
   withRuns(async sql => {
     const api = createApi(sql)
-    const issued = await api(new Request(url, { method: 'POST' }))
+    const emptyBody = new ReadableStream<Uint8Array>({ start(controller) { controller.close() } })
+    const issued = await api(new Request(url, { method: 'POST', body: emptyBody, duplex: 'half' } as RequestInit))
     expect(issued.status).toBe(201)
     const { token, seed } = await issued.json()
     const game = new MemoryCloudSession({
