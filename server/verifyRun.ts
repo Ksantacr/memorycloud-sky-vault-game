@@ -1,4 +1,4 @@
-import { createSeededRandom, MemoryCloudSession } from '../src/application/MemoryCloudSession'
+import { createSeededRandom, MemoryCloudSession } from '../src/application/MemoryCloudSession.js'
 import type { LeaderboardEntry } from '../src/domain/types'
 
 export interface RunTicket {

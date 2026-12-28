@@ -1,14 +1,14 @@
 import type { CollectibleVault } from '../collections/CollectibleVault'
-import { WaveCrates } from '../collections/WaveCrates'
-import { Crate } from '../entities/Crate'
-import { DriftPath } from '../motion/DriftPath'
+import { WaveCrates } from '../collections/WaveCrates.js'
+import { Crate } from '../entities/Crate.js'
+import { DriftPath } from '../motion/DriftPath.js'
 import type { DriftTrajectoryStrategy } from '../motion/DriftTrajectoryStrategy'
-import { DualRingWeaveTrajectory } from '../motion/DualRingWeaveTrajectory'
-import { FigureEightOrbitTrajectory } from '../motion/FigureEightOrbitTrajectory'
-import { GentleCrossTrajectory } from '../motion/GentleCrossTrajectory'
-import { ProSpiralShuffleTrajectory } from '../motion/ProSpiralShuffleTrajectory'
+import { DualRingWeaveTrajectory } from '../motion/DualRingWeaveTrajectory.js'
+import { FigureEightOrbitTrajectory } from '../motion/FigureEightOrbitTrajectory.js'
+import { GentleCrossTrajectory } from '../motion/GentleCrossTrajectory.js'
+import { ProSpiralShuffleTrajectory } from '../motion/ProSpiralShuffleTrajectory.js'
 import type { CrateContent, JetBrainsToolId } from '../types'
-import { CratePosition } from '../value-objects/CratePosition'
+import { CratePosition } from '../value-objects/CratePosition.js'
 
 export interface RandomSource {
   next(): number

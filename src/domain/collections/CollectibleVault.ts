@@ -1,4 +1,4 @@
-import { ALL_TOOL_IDS } from '../catalog/JetBrainsCatalog'
+import { ALL_TOOL_IDS } from '../catalog/JetBrainsCatalog.js'
 import type { JetBrainsToolId } from '../types'
 
 const TOTAL_TOOLS = ALL_TOOL_IDS.length

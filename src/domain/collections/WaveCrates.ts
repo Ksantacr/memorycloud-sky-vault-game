@@ -1,4 +1,4 @@
-import { Crate, type CrateVelocity } from '../entities/Crate'
+import { Crate, type CrateVelocity } from '../entities/Crate.js'
 import type { CrateViewDto } from '../types'
 import type { CratePosition } from '../value-objects/CratePosition'
 

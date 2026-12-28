@@ -1,10 +1,10 @@
-import { CollectibleVault } from '../domain/collections/CollectibleVault'
-import { Leaderboard } from '../domain/collections/Leaderboard'
-import { WaveCrates } from '../domain/collections/WaveCrates'
+import { CollectibleVault } from '../domain/collections/CollectibleVault.js'
+import { Leaderboard } from '../domain/collections/Leaderboard.js'
+import { WaveCrates } from '../domain/collections/WaveCrates.js'
 import type { CrateVelocity } from '../domain/entities/Crate'
-import { WaveSpeedCurve } from '../domain/motion/WaveSpeedCurve'
-import { ScoringPolicy } from '../domain/services/ScoringPolicy'
-import { type WavePlan, WavePlanner } from '../domain/services/WavePlanner'
+import { WaveSpeedCurve } from '../domain/motion/WaveSpeedCurve.js'
+import { ScoringPolicy } from '../domain/services/ScoringPolicy.js'
+import { type WavePlan, WavePlanner } from '../domain/services/WavePlanner.js'
 import type {
   Air9SpeechDto,
   CrateContent,
@@ -15,22 +15,22 @@ import type {
   GameViewState,
   LeaderboardEntry,
 } from '../domain/types'
-import { CountdownClock } from '../domain/value-objects/CountdownClock'
-import { CratePosition } from '../domain/value-objects/CratePosition'
-import { Lives } from '../domain/value-objects/Lives'
-import { PlayerInitials } from '../domain/value-objects/PlayerInitials'
-import { ScanCharge } from '../domain/value-objects/ScanCharge'
-import { Score } from '../domain/value-objects/Score'
-import { Air9DialogueDirector } from './Air9DialogueDirector'
-import { DriftPhase } from './phases/DriftPhase'
-import { EndPhase } from './phases/EndPhase'
+import { CountdownClock } from '../domain/value-objects/CountdownClock.js'
+import { CratePosition } from '../domain/value-objects/CratePosition.js'
+import { Lives } from '../domain/value-objects/Lives.js'
+import { PlayerInitials } from '../domain/value-objects/PlayerInitials.js'
+import { ScanCharge } from '../domain/value-objects/ScanCharge.js'
+import { Score } from '../domain/value-objects/Score.js'
+import { Air9DialogueDirector } from './Air9DialogueDirector.js'
+import { DriftPhase } from './phases/DriftPhase.js'
+import { EndPhase } from './phases/EndPhase.js'
 import type { PhaseHandler } from './phases/PhaseHandler'
-import { PickPhase } from './phases/PickPhase'
-import { RevealPhase } from './phases/RevealPhase'
+import { PickPhase } from './phases/PickPhase.js'
+import { RevealPhase } from './phases/RevealPhase.js'
 import type { SessionContext } from './phases/SessionContext'
-import { TitlePhase } from './phases/TitlePhase'
-import { WaveClearPhase } from './phases/WaveClearPhase'
-import { WrapPhase } from './phases/WrapPhase'
+import { TitlePhase } from './phases/TitlePhase.js'
+import { WaveClearPhase } from './phases/WaveClearPhase.js'
+import { WrapPhase } from './phases/WrapPhase.js'
 import type {
   BoardBroadcastPort,
   ClockPort,

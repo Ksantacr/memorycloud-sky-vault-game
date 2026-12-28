@@ -1,6 +1,6 @@
 import type { CratePosition } from '../value-objects/CratePosition'
 import type { DriftTrajectoryStrategy } from './DriftTrajectoryStrategy'
-import { MIN_CRATE_SEPARATION, SeparationSolver } from './SeparationSolver'
+import { MIN_CRATE_SEPARATION, SeparationSolver } from './SeparationSolver.js'
 
 const STEPS = 400
 const FOLLOW_FRACTION = 0.08

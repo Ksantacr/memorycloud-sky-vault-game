@@ -1,4 +1,4 @@
-import { CratePosition } from '../value-objects/CratePosition'
+import { CratePosition } from '../value-objects/CratePosition.js'
 import type { DriftTrajectoryStrategy } from './DriftTrajectoryStrategy'
 
 export class DualRingWeaveTrajectory implements DriftTrajectoryStrategy {

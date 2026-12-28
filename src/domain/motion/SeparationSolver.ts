@@ -1,4 +1,4 @@
-import { ARENA_RADIUS, CratePosition } from '../value-objects/CratePosition'
+import { ARENA_RADIUS, CratePosition } from '../value-objects/CratePosition.js'
 
 export const MIN_CRATE_SEPARATION = 1.25
 const MAX_SOLVER_ITERATIONS = 28

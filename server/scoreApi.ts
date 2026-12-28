@@ -1,5 +1,8 @@
 import type { Sql } from 'postgres'
+import { clientQuota } from './clientQuota.js'
 import { TICKET_LIFETIME_MS, verifyRun } from './verifyRun.js'
+
+export { clientQuota } from './clientQuota.js'
 
 function reply(status: number, body: unknown = null) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -82,22 +85,6 @@ function errorCategory(error: unknown) {
   if (typeof error.code !== 'string') return 'unexpected'
   if (/^(08|ECONN|ETIMEDOUT|CONNECTION_|CONNECT_TIMEOUT|ENOTFOUND)/.test(error.code)) return 'connection'
   return 'database'
-}
-
-export function clientQuota() {
-  const counts = new Map<string, number>()
-  let resetAt = 0
-  return (client: string) => {
-    const now = Date.now()
-    if (now >= resetAt) {
-      resetAt = now + 60_000
-      counts.clear()
-    }
-    const count = counts.get(client) ?? 0
-    if (count >= 120 || (count === 0 && counts.size >= 4096)) return false
-    counts.set(client, count + 1)
-    return true
-  }
 }
 
 export function createApi(sql: Sql) {

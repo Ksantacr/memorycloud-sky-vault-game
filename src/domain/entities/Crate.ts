@@ -1,5 +1,5 @@
 import type { CrateContent, CrateViewDto } from '../types'
-import { CratePosition } from '../value-objects/CratePosition'
+import { CratePosition } from '../value-objects/CratePosition.js'
 
 export interface CrateVelocity {
   readonly x: number
