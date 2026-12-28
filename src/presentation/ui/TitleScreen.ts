@@ -138,7 +138,13 @@ export class TitleScreen {
     this.startBtn = appendIntro(this.intro.card)
     if (this.callbacks.onlineAvailable) {
       this.online.type = 'checkbox'
-      this.onlineLabel.append(this.online, 'Online run · SAVE shares initials and replay')
+      const choice = createElement('span', 'online-choice-copy')
+      choice.append(
+        createElement('strong', '', 'Online run · Submit your score alongside other players'),
+        createElement('span', '', 'SAVE sends your initials and replay for verification.'),
+        createElement('span', '', 'Prefer solo play? Leave this unchecked to keep scores on this device.'),
+      )
+      this.onlineLabel.append(this.online, choice)
       this.startBtn.before(this.onlineLabel)
     }
     this.startBtn.addEventListener('click', this.handleStart)

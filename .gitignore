@@ -12,5 +12,15 @@ playwright-report/
 .idea/workspace.xml
 .idea/indexLayout.xml
 *.local
+.env
+.env.*
+!.env.example
+.neon
+.vercel/
+/neon.ts
+*.pem
+*.key
+*.p12
+*.pfx
 
 docs/devpost-submission-kit.md
