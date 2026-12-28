@@ -18,6 +18,7 @@ interface TitleModal {
 export class TitleScreen {
   readonly community = new CommunityMeter()
   readonly element: HTMLElement
+  readonly actions = createElement('div', 'title-actions-card')
 
   private readonly callbacks: TitleScreenCallbacks
   private readonly playBtn: HTMLButtonElement
@@ -100,17 +101,11 @@ export class TitleScreen {
     const heading = createElement('h1', 'title-heading', 'MEMORYCLOUD')
     const badge = createElement('span', 'title-badge', 'SKY VAULT')
     wordmarkRow.append(heading, badge)
-
-    const hook = createElement(
-      'p',
-      'title-hook',
-      "A storm glitch locked all 20 JetBrains tools in Cloud9's Sky Vault. Track the crates. Dodge the Bugs. Restore 100%.",
-    )
+    const hook = createElement('p', 'title-hook', 'Memorize, avoid the bugs, and enjoy!')
     hero.append(wordmarkRow, hook)
 
     // Bottom docked action strip
     const dock = createElement('div', 'title-dock')
-    const actionsCard = createElement('div', 'title-actions-card')
 
     this.playBtn = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'PLAY')
     this.playBtn.type = 'button'
@@ -127,10 +122,8 @@ export class TitleScreen {
     this.creditsBtn.setAttribute('data-testid', 'btn-credits')
     this.creditsBtn.addEventListener('click', this.handleOpenCredits)
 
-    actionsCard.append(this.playBtn, boardLink, this.creditsBtn)
-
-    const controlsStrip = buildControlsStrip()
-    dock.append(this.community.element, actionsCard, controlsStrip)
+    this.actions.append(this.playBtn, boardLink, this.creditsBtn)
+    dock.append(this.community.element, this.actions)
 
     this.credits = buildModal(this.creditsBtn, 'credits', 'Credits & Licenses')
     appendCredits(this.credits.card)
@@ -140,9 +133,8 @@ export class TitleScreen {
       this.online.type = 'checkbox'
       const choice = createElement('span', 'online-choice-copy')
       choice.append(
-        createElement('strong', '', 'Online run · Submit your score alongside other players'),
-        createElement('span', '', 'SAVE sends your initials and replay for verification.'),
-        createElement('span', '', 'Prefer solo play? Leave this unchecked to keep scores on this device.'),
+        createElement('strong', '', 'Online run'),
+        createElement('span', '', 'SAVE sends your initials and replay.'),
       )
       this.onlineLabel.append(this.online, choice)
       this.startBtn.before(this.onlineLabel)
@@ -222,22 +214,6 @@ export class TitleScreen {
       first.focus()
     }
   }
-}
-
-function buildControlsStrip(): HTMLElement {
-  const strip = createElement('div', 'title-controls-strip')
-  const items = [
-    'Click / Tap 3 Crates',
-    'Space: X-Ray Scan',
-    'M: Sound On/Off',
-  ]
-  items.forEach((label, index) => {
-    if (index > 0) {
-      strip.append(createElement('span', 'title-controls-sep', '·'))
-    }
-    strip.append(createElement('span', '', label))
-  })
-  return strip
 }
 
 function buildModal(opener: HTMLButtonElement, id: string, heading: string): TitleModal {

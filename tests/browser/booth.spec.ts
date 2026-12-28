@@ -280,6 +280,9 @@ test.describe('MemoryCloud Booth Verification', () => {
     await page.goto('/?seed=42&testClock=1')
     const play = page.getByTestId('btn-play')
     await expect(play).toBeVisible()
+    const titleSound = page.getByTestId('title-screen').getByTestId('btn-mute')
+    await expect(titleSound).toBeVisible()
+    expect((await titleSound.boundingBox())!.y).toBeGreaterThan((await play.boundingBox())!.y)
     await page.keyboard.down('Enter')
     await page.keyboard.down('Enter')
     await page.keyboard.up('Enter')
@@ -415,7 +418,16 @@ test.describe('MemoryCloud Booth Verification', () => {
       if (bugCrate) {
         await clickCrateOnCanvas(page, bugCrate.id)
         state = await getState(page)
-        if (state.lives === 1) await expect(page.getByText('CLUTCH MODE', { exact: true })).toBeVisible()
+        if (state.lives === 1) {
+          const banner = page.getByText('CLUTCH MODE', { exact: true })
+          await expect(banner).toBeVisible()
+          const viewport = page.viewportSize()!
+          await page.setViewportSize({ width: 360, height: 674 })
+          const bannerBox = (await banner.boundingBox())!
+          const tutorialBox = (await page.getByTestId('btn-tutorial').boundingBox())!
+          expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(tutorialBox.y)
+          await page.setViewportSize(viewport)
+        }
         if (state.phase === 'gameover') {
           break
         }

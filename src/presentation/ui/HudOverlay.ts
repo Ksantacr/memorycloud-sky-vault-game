@@ -52,6 +52,7 @@ export class HudOverlay {
   private readonly xRayChargeEl: HTMLElement
   private readonly tutorialBtn: HTMLButtonElement
   private readonly sound: SoundButton
+  private readonly actionsEl = createElement('div', 'hud-right')
 
   private heartEls: HTMLElement[] = []
   private pipEls: HTMLElement[] = []
@@ -148,8 +149,6 @@ export class HudOverlay {
     this.centerEl.append(capsule, phaseRow)
 
     // Top-right: X-Ray Scan, Tutorial, Mute
-    const right = createElement('div', 'hud-right')
-
     this.xRayBtn = createElement('button', 'mc-btn hud-btn-xray hud-action-pill')
     this.xRayBtn.type = 'button'
     this.xRayBtn.setAttribute('data-testid', 'btn-xray')
@@ -171,11 +170,18 @@ export class HudOverlay {
     this.tutorialBtn.addEventListener('click', this.handleTutorialClick)
 
     this.sound = new SoundButton(callbacks.onToggleMute)
-    right.append(this.xRayBtn, this.tutorialBtn, this.sound.element)
-    topBar.append(left, this.centerEl, right)
+    this.actionsEl.append(this.xRayBtn, this.tutorialBtn, this.sound.element)
     this.clutch.setAttribute('role', 'status')
     this.clutch.hidden = true
-    this.element.append(topBar, this.clutch)
+    this.centerEl.append(this.clutch)
+    topBar.append(left, this.centerEl, this.actionsEl)
+    this.element.append(topBar)
+  }
+
+  /** Hosts the sound button elsewhere; pass null to return it to the HUD. */
+  dockSound(host: HTMLElement | null): void {
+    const parent = host ?? this.actionsEl
+    if (this.sound.element.parentElement !== parent) parent.append(this.sound.element)
   }
 
   update(state: GameViewState, speech: Air9SpeechDto | null, audioState: AudioUiState): void {

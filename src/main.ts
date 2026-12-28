@@ -272,6 +272,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
 
   uiRoot.append(hud.element, titleScreen.element, endScreen.element, titleScreen.tutorialBackdrop)
   root.append(connection)
+  const phoneLayout = window.matchMedia('(max-width: 760px)')
 
   const syncAll = (): void => {
     const state = session.getViewState()
@@ -287,6 +288,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
 
     scene.syncState(visualState)
     hud.update(state, session.getAir9Speech(), audio.getUiState())
+    hud.dockSound(state.phase === 'title' && phoneLayout.matches ? titleScreen.actions : null)
     titleScreen.setVisible(state.phase === 'title')
     endScreen.update(state)
   }
