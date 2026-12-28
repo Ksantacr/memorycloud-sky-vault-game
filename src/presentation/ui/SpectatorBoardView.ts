@@ -43,7 +43,6 @@ export class SpectatorBoardView {
       createElement('h1', 'board-heading', 'MEMORYCLOUD: SKY VAULT — LIVE BOOTH BOARD'),
     )
     const metaRow = createElement('div', 'board-meta-row')
-    metaRow.append(createElement('span', 'board-sync-pill', 'OFFLINE LOCAL SYNC'))
     metaRow.append(options.soundControl)
     titleGroup.append(metaRow)
 

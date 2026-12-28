@@ -1646,18 +1646,6 @@ button {
   flex-wrap: wrap;
 }
 
-.board-sync-pill {
-  padding: 4px 12px;
-  border-radius: var(--mc-radius-pill);
-  font-family: var(--mc-font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #093058;
-  background: rgba(235, 249, 255, 0.92);
-  border: 1.5px solid #ffffff;
-}
-
 .board-live-bar {
   display: flex;
   align-items: center;
