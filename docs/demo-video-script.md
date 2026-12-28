@@ -49,8 +49,8 @@ MemoryCloud: Sky Vault is a 3D arcade memory game for the Cloud9 x JetBrains eve
 
 A storm glitch locked all 20 JetBrains tools in Cloud9's Sky Vault. Track drifting crates, dodge Glitch Bugs, trigger X-Ray Scans and restore 100%.
 
-▶ Play: https://ksantacr.github.io/memorycloud-sky-vault-game/
-▶ Spectator board: https://ksantacr.github.io/memorycloud-sky-vault-game/?view=board
+▶ Play: https://memorycloud-sky-vault.vercel.app/
+▶ Spectator board: https://memorycloud-sky-vault.vercel.app/?view=board
 ▶ Source code: https://github.com/Ksantacr/memorycloud-sky-vault-game
 ▶ How we built it with JetBrains Rider + JetBrains Air: https://github.com/Ksantacr/memorycloud-sky-vault-game/blob/main/AI_SHOWCASE.md
 

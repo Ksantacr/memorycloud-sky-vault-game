@@ -11,6 +11,9 @@ test-results/
 playwright-report/
 .idea/workspace.xml
 .idea/indexLayout.xml
+.idea/vcs.xml
+.codegraph/
+odd/
 *.local
 .env
 .env.*

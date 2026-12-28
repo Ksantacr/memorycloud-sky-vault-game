@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Verify Vercel API ESM imports
+        run: |
+          npx tsc --module ESNext --moduleResolution bundler --target ES2022 --skipLibCheck --esModuleInterop --outDir node_modules/.cache/vercel-esm-check api/community.ts api/scores.ts
+          node --input-type=module -e "const c = await import('./node_modules/.cache/vercel-esm-check/api/community.js'); const s = await import('./node_modules/.cache/vercel-esm-check/api/scores.js'); if (typeof c.default?.fetch !== 'function' || typeof s.default?.fetch !== 'function') process.exit(1);"
+
+      - name: Build production bundle
+        run: npm run build
