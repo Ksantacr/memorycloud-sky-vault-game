@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { DriftTempo } from '../../domain/types'
+import { SkyRestoration } from './SkyRestoration'
 
 const SKY_VERTEX_SHADER = `
   varying vec3 vWorldDir;
@@ -19,6 +20,7 @@ const SKY_FRAGMENT_SHADER = `
   uniform vec3 uHorizon;
   uniform vec3 uLower;
   uniform vec3 uSunDir;
+  uniform float uStage;
   uniform float uTime;
 
   varying vec3 vWorldDir;
@@ -62,7 +64,15 @@ const SKY_FRAGMENT_SHADER = `
     float sunHalo = pow(sunDot, 10.0) * 0.1 + pow(sunDot, 64.0) * 0.08;
     sky += vec3(0.45, 0.72, 1.0) * sunHalo;
 
-    gl_FragColor = vec4(min(sky, vec3(0.46, 0.62, 0.78)), 1.0);
+    // The camera looks down, so carry the weather below the horizon too.
+    float clearing = smoothstep(0.0, 2.0, uStage);
+    vec3 storm = mix(vec3(0.025, 0.035, 0.12), vec3(0.18, 0.12, 0.38), wisps);
+    sky = mix(storm, sky, 0.12 + 0.88 * clearing);
+    float dawn = smoothstep(1.0, 2.0, uStage) - smoothstep(2.0, 3.0, uStage);
+    sky += vec3(0.42, 0.19, 0.04) * dawn * (1.0 - below * 0.72);
+    float restored = smoothstep(3.0, 4.0, uStage);
+    sky += vec3(0.09, 0.34, 0.21) * restored * (0.6 + wisps);
+    gl_FragColor = vec4(sky, 1.0);
   }
 `
 
@@ -133,6 +143,7 @@ interface HoverPadRef {
 
 export class SkyVaultEnvironment {
   readonly root = new THREE.Group()
+  readonly restoration = new SkyRestoration()
 
   private readonly geometries: THREE.BufferGeometry[] = []
   private readonly materials: THREE.Material[] = []
@@ -203,9 +214,12 @@ export class SkyVaultEnvironment {
   update(dtSec: number, elapsedSec: number, driftTempo: DriftTempo, xRayActive: boolean): void {
     const safeDt = Math.min(Math.max(dtSec, 0), 0.1)
     this.skyMat.uniforms.uTime.value = elapsedSec
+    const stage = this.restoration.advance(safeDt)
+    this.skyMat.uniforms.uStage.value = stage
 
     for (const cloud of this.clouds) {
-      cloud.group.position.y = cloud.baseY + Math.sin(elapsedSec * cloud.speed + cloud.phase) * cloud.amp
+      const descent = Math.min(stage, 3) * 0.55
+      cloud.group.position.y = cloud.baseY - descent + Math.sin(elapsedSec * cloud.speed + cloud.phase) * cloud.amp
       cloud.group.position.x = cloud.baseX + Math.cos(elapsedSec * cloud.speed * 0.4 + cloud.phase) * 0.28
     }
 
@@ -267,6 +281,7 @@ export class SkyVaultEnvironment {
         fragmentShader: SKY_FRAGMENT_SHADER,
         uniforms: {
           uZenith: { value: new THREE.Color('#0A45A3') },
+          uStage: { value: 3 },
           uMid: { value: new THREE.Color('#1974DA') },
           uHorizon: { value: new THREE.Color('#3B9EEB') },
           uLower: { value: new THREE.Color('#2178D1') },

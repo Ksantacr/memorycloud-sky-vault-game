@@ -156,6 +156,7 @@ export class SkyVaultScene {
       return
     }
     this.currentPhase = state.phase
+    this.vaultEnvironment.restoration.sync(state.phase, state.rescuedToolIds.length)
     this.driftTempo = state.driftTempo
     this.xRayRemainingMs = state.xRayRemainingMs
     this.latestCrates = state.crates

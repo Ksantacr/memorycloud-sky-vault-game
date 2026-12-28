@@ -28,6 +28,10 @@ Select **PLAY** to open the tutorial, then **START** to begin. During a run, **T
 
 ---
 
+### Dynamic Sky Restoration
+
+Your run starts under storm clouds. Between waves the sky clears at 5 rescues, catches the sunrise at 10, turns bright blue at 15 and glows turquoise at 20. A new run starts a new storm, independent of the booth total.
+
 ## Cloud9 Community Vault
 
 One booth, one shared goal: **rescue 1,000 tools**. Every tool counts immediately, even if the player loses or skips initials. The same tool can count again in a new run. Individual scores and the Top 10 stay separate.
