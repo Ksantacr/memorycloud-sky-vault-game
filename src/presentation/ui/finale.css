@@ -1,0 +1,40 @@
+.sky-finale {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .has-finale .sky-finale {
+    display: block;
+    position: absolute;
+    color: white;
+    font-size: clamp(26px, 6vw, 92px);
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-shadow: 0 4px 0 #074884, 0 8px 28px #003661;
+    animation: restore-sky 1.65s ease-out both;
+  }
+
+  .has-finale .end-layout {
+    animation: reveal-results 350ms 1.65s ease-out both;
+  }
+
+  .has-finale .vault-tile {
+    animation: dock-tool 300ms calc(1.8s + var(--arrival)) ease-out both;
+  }
+}
+
+@keyframes restore-sky {
+  0% { opacity: 0; transform: scale(0.8); }
+  25%, 75% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translateY(-24px); visibility: hidden; }
+}
+
+@keyframes reveal-results {
+  from { opacity: 0; visibility: hidden; transform: translateY(18px); }
+  to { opacity: 1; visibility: visible; transform: translateY(0); }
+}
+
+@keyframes dock-tool {
+  from { opacity: 0; transform: scale(0.6) translateY(-18px); }
+  to { opacity: 1; transform: none; }
+}

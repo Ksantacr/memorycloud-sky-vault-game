@@ -1,5 +1,6 @@
 import { JETBRAINS_CATALOG } from '../../domain/catalog/JetBrainsCatalog'
 import { CommunityMeter } from './CommunityMeter'
+import './finale.css'
 import type { EndReason, GameViewState, JetBrainsToolId, LeaderboardEntry } from '../../domain/types'
 import { getJetBrainsLogoUrl } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement, formatDuration, formatRank, formatScore, sanitizeInitials } from './format'
@@ -79,8 +80,12 @@ export class VaultEndScreen {
     this.callbacks = callbacks
     this.element = createElement('section', 'end-screen is-hidden')
     this.element.setAttribute('data-testid', 'end-screen')
+    this.element.tabIndex = -1
     this.element.setAttribute('aria-label', 'Run summary and Sky Vault collection')
 
+    const finale = createElement('div', 'sky-finale', 'SKY RESTORED')
+    finale.setAttribute('role', 'status')
+    this.element.append(finale)
     const layout = createElement('div', 'end-layout')
 
     // Centerpiece frosted-glass Sky Vault card
@@ -97,6 +102,7 @@ export class VaultEndScreen {
       const tile = createElement('div', 'vault-tile is-locked')
       tile.setAttribute('role', 'listitem')
       tile.setAttribute('data-tool-id', tool.id)
+      tile.style.setProperty('--arrival', `${this.tileEls.size * 38}ms`)
       const iconWrap = createElement('div', 'vault-tile-icon-wrap')
       const img = document.createElement('img')
       img.className = 'vault-tile-icon'
@@ -193,9 +199,11 @@ export class VaultEndScreen {
 
     if (!this.isVisible) {
       this.isVisible = true
+      this.element.classList.toggle('has-finale', state.phase === 'victory')
       this.element.classList.remove('is-hidden')
       this.initialsInput.value = ''
-      this.playAgainBtn.focus()
+      const focusTarget = state.phase === 'victory' ? this.element : this.playAgainBtn
+      focusTarget.focus()
     }
 
     this.updateHeader(state.phase, state.endReason)

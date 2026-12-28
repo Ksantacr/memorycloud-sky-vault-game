@@ -431,6 +431,10 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(state.rescuedToolIds.length).toBe(20)
     expect(state.collectionPercent).toBe(100)
 
+    const finale = gamePage.getByText('SKY RESTORED', { exact: true })
+    await expect(finale).toBeVisible()
+    await expect(gamePage.getByTestId('vault-grid')).toBeVisible()
+    await expect(finale).toBeHidden()
     await expect(gamePage.getByTestId('end-collection')).toContainText('20/20')
     await expect(gamePage.getByTestId('end-collection')).toContainText('100%')
     await expect(gamePage.getByTestId('end-time')).toBeVisible()

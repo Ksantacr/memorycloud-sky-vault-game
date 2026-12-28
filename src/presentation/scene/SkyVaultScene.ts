@@ -60,6 +60,8 @@ export class SkyVaultScene {
   private scanDirection = 1
   private trauma = 0
   private orbitAngle = 0
+  private finaleTime = 0
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   private viewportWidth = 1
   private viewportHeight = 1
   private disposed = false
@@ -413,9 +415,11 @@ export class SkyVaultScene {
   }
 
   private updateCamera(dtSec: number): void {
-    if (this.currentPhase === 'victory') {
-      this.orbitAngle += dtSec * 0.22
-    } else {
+    const celebrating = this.currentPhase === 'victory' && !this.reducedMotion.matches
+    this.finaleTime = celebrating ? Math.min(1, this.finaleTime + dtSec / 1.65) : 0
+    const sweep = Math.sin(Math.PI * this.finaleTime)
+    if (celebrating) this.orbitAngle += dtSec * (0.22 + sweep * 0.55)
+    if (!celebrating) {
       const returnEase = 1 - Math.exp(-3.5 * dtSec)
       const wrapped = Math.atan2(Math.sin(this.orbitAngle), Math.cos(this.orbitAngle))
       this.orbitAngle = wrapped * (1 - returnEase)
@@ -426,7 +430,7 @@ export class SkyVaultScene {
     const aspectFactor = this.camera.aspect < 1.35
       ? Math.min(1.62, 1.35 / Math.max(this.camera.aspect, 0.55))
       : 1.0
-    const distScale = aspectFactor
+    const distScale = aspectFactor * (1 - 0.12 * sweep)
 
     const breathX = Math.sin(this.elapsedSec * 0.45) * 0.14
     const breathY = Math.cos(this.elapsedSec * 0.62) * 0.09
