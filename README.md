@@ -171,9 +171,28 @@ npm run capture:media
 
 ---
 
+## Hosted Deployment & CI/CD (Vercel + Neon)
+
+Production auto-deploys from `main` on Vercel backed by Neon PostgreSQL (`production` branch):
+
+- **Live Demo:** `https://memorycloud-sky-vault.vercel.app/`
+- **Spectator Board:** `https://memorycloud-sky-vault.vercel.app/?view=board`
+
+Pull requests targeting `main` run [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`tsc --noEmit`, `npm test`, Node 22 ESM import check for `api/community.ts` and `api/scores.ts`, and `npm run build`) and create an isolated Vercel Preview deployment bound to Neon's schema-only `preview` branch so preview testing never modifies production data.
+
+| Variable | Scope | Purpose |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | Server-only Secret (separate for `Production` and `Preview`) | Pooled Neon PostgreSQL connection string for `/api/community` and `/api/scores` |
+| `VITE_GLOBAL_VAULT` | Build-time Config (`true`) | Enables the cross-device Global Community Vault meter |
+| `VITE_SCORES_URL` | Build-time Config (`/api/scores`) | Enables Online Top 10 reads and opt-in verified Online runs |
+
+Vercel Preview deployments sit behind Vercel SSO (`401` on unauthenticated API fetches), while Production is publicly accessible with no login required.
+
+---
+
 ## Static HTTPS Deployment
 
-The production bundle in `dist/` is 100% static and works on any HTTPS host (GitHub Pages, Netlify, Cloudflare Pages, Vercel, or local Nginx).
+Static builds omit `/api/*` and run in offline booth mode. The bundle in `dist/` works on any HTTPS host (Netlify, Cloudflare Pages, Vercel, or local Nginx).
 
 - **Root deployment** (e.g., `https://example.com/`):
   ```bash
