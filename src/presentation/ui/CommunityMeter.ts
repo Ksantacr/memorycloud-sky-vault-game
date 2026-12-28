@@ -44,7 +44,13 @@ export class CommunityMeter {
       return
     }
     this.update(progress, false)
-    this.hint.textContent = notice || 'Anonymous · ' + this.hint.textContent
+    const active = status.offline || status.retrying || status.pending > 0
+    if (active) {
+      this.hint.textContent = notice
+      return
+    }
+    const suffix = status.rejected ? ` · ${status.rejected} rejected` : ''
+    this.hint.textContent = 'Anonymous · ' + this.hint.textContent + suffix
   }
 }
 

@@ -17,6 +17,7 @@ function receipt(): string {
 export class GlobalCommunityVault {
   private readonly pending = new Set<string>()
   private total?: number
+  private confirmed = 0
   private reading = false
   private sending = false
   private retrying = false
@@ -69,10 +70,11 @@ export class GlobalCommunityVault {
   private async refresh(): Promise<void> {
     if (this.reading) return
     this.reading = true
+    const baseline = this.confirmed
     try {
       await this.exchange()
     } catch {
-      this.offline = true
+      if (this.confirmed === baseline) this.offline = true
     } finally {
       this.reading = false
       this.publish()
@@ -95,8 +97,8 @@ export class GlobalCommunityVault {
   private async deliver(id: string): Promise<void> {
     const result = await this.exchange(id)
     if (result === 'rejected') this.rejected += 1
-    this.retrying = false
     this.pending.delete(id)
+    if (result === 'confirmed' || !this.pending.size) this.retrying = false
     try {
       localStorage.removeItem(PREFIX + id)
     } catch {
@@ -118,6 +120,7 @@ export class GlobalCommunityVault {
     const { total } = await response.json()
     if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid total')
     this.total = Math.max(this.total ?? 0, total)
+    this.confirmed += 1
     this.offline = false
     return 'confirmed'
   }

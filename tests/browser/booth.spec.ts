@@ -68,6 +68,7 @@ test('Global Vault counts a disconnected rescue across browsers without score op
   await page.route('**/api/community', route => route.abort())
   await clickCrateOnCanvas(page, state.crates.find(c => c.content.kind === 'collectible')!.id)
   expect((await getState(page)).rescuedToolIds).toHaveLength(1)
+  await page.unroute('**/api/community')
   await page.route('**/api/community', route => route.request().method() === 'PUT'
     ? route.fulfill({ status: 429 })
     : route.continue())
