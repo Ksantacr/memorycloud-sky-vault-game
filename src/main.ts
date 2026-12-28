@@ -1,10 +1,10 @@
 import { SoundButton } from './presentation/ui/SoundButton'
-import { OnlineRun, scoresEndpoint } from './infrastructure/OnlineRun'
+import { OnlineRun, fetchTopScores, scoresEndpoint } from './infrastructure/OnlineRun'
 import { CommunityVault } from './application/CommunityVault'
 import { GlobalCommunityVault } from './infrastructure/GlobalCommunityVault'
 import { COMMUNITY_KEY, LocalCommunityVault } from './infrastructure/storage/LocalCommunityVault'
 import { MemoryCloudSession, createSeededRandom } from './application/MemoryCloudSession'
-import type { RandomPort } from './application/ports'
+import type { BoardBroadcastPort, RandomPort } from './application/ports'
 import type {
   Air9SpeechDto,
   CrateContent,
@@ -81,9 +81,33 @@ function createRandomSource(params: URLSearchParams): RandomPort {
 const communityStore = new LocalCommunityVault()
 const globalVault = import.meta.env.VITE_GLOBAL_VAULT === 'true' ? new GlobalCommunityVault() : undefined
 
+const ONLINE_BOARD_REFRESH_MS = 15_000
+
+// Online boards rank only verified runs, so a game tab's local list becomes a refetch signal.
+function refetchOnLeaderboardChange(inner: BoardBroadcastPort, refetch: () => void): BoardBroadcastPort {
+  return {
+    publish: (message) => inner.publish(message),
+    subscribe: (handler) => inner.subscribe((message) => {
+      if (message.type === 'leaderboard-updated') return refetch()
+      handler(message)
+    }),
+    dispose: () => inner.dispose(),
+  }
+}
+
 function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => void {
   const repository = new LocalLeaderboardRepository()
   const broadcast = new BroadcastChannelSync()
+  const endpoint = scoresEndpoint(import.meta.env.VITE_SCORES_URL)
+  let disposed = false
+  let loadedOnline = false
+  const refreshOnline = async (): Promise<void> => {
+    if (!endpoint) return
+    const entries = await fetchTopScores(endpoint)
+    if (disposed) return
+    if (entries) loadedOnline = true
+    if (entries || !loadedOnline) board.showEntries(entries ?? repository.load())
+  }
   const toggle = (): void => {
     audio.toggleMute()
     sound.update(audio.getUiState())
@@ -98,10 +122,12 @@ function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => 
   const soundTimer = window.setInterval(refreshSound, 250)
   const board = new SpectatorBoardView({
     soundControl: sound.element,
-    initialEntries: repository.load(),
-    broadcast,
+    initialEntries: endpoint ? [] : repository.load(),
+    broadcast: endpoint ? refetchOnLeaderboardChange(broadcast, () => void refreshOnline()) : broadcast,
   })
   root.appendChild(board.element)
+  void refreshOnline()
+  const onlineTimer = endpoint ? window.setInterval(() => void refreshOnline(), ONLINE_BOARD_REFRESH_MS) : 0
 
   const refreshCommunity = (): void => {
     if (globalVault) return
@@ -119,6 +145,8 @@ function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => 
   window.addEventListener('storage', handleStorage)
 
   return () => {
+    disposed = true
+    window.clearInterval(onlineTimer)
     window.removeEventListener('storage', handleStorage)
     stopVault?.()
     window.clearInterval(soundTimer)
@@ -198,6 +226,15 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     syncAll()
   }
 
+  const refreshOnlineLeaderboard = async (): Promise<void> => {
+    if (!endpoint) return
+    const entries = await fetchTopScores(endpoint)
+    if (!entries || disposed) return
+    session.showRemoteLeaderboard(entries)
+    syncAll()
+  }
+  void refreshOnlineLeaderboard()
+
   const titleScreen = new TitleScreen({ onPlay: begin, onlineAvailable: Boolean(endpoint) })
 
   const playAgain = (): void => {
@@ -221,6 +258,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
         endScreen.setSaveNotice('Saved to Booth · Verifying…')
         void run.submit(entry).then(verified => {
           if (run !== online || disposed) return
+          if (verified) void refreshOnlineLeaderboard()
           endScreen.setSaveNotice(verified ? 'Verified · Saved online and to Booth' : 'Saved to Booth · Online save unconfirmed')
         })
       }

@@ -61,7 +61,7 @@ test('ticket failure keeps play and saving local', async ({ page }) => {
   await save(page)
   await expect(page.getByTestId('saved-notice')).toContainText('Booth')
   await expect(page.getByTestId('end-leaderboard').locator('.lb-initials')).toHaveText(['T4X'])
-  expect(methods).toEqual(['POST'])
+  expect(methods.filter(m => m !== 'GET')).toEqual(['POST'])
 })
 
 test('failed submission keeps the booth entry and replay requires fresh consent', async ({ page }) => {
@@ -82,5 +82,5 @@ test('failed submission keeps the booth entry and replay requires fresh consent'
   await page.getByTestId('btn-start').click()
   await page.evaluate(() => window.__memoryCloudTelemetry!.advanceMs!(16000))
   await save(page)
-  expect(methods).toEqual(['POST', 'PUT'])
+  expect(methods.filter(m => m !== 'GET')).toEqual(['POST', 'PUT'])
 })

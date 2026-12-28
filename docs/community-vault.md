@@ -7,7 +7,7 @@ The title, results and spectator screens show the same confirmed rescue count fo
 1. Provision the new table with `server/community.sql` against the intended PostgreSQL database. No score schema is required for the Vault.
 2. Deploy the game and `api/community.ts` on the same origin. Set server-only `DATABASE_URL` to the pooled connection and set `VITE_GLOBAL_VAULT=true` **at build time**. Never expose the connection string to Vite. Configure edge rate limits for the public endpoint before launch.
 3. Leave `VITE_SCORES_URL` unset to omit ranked runs, or configure the [separate score service](../server/README.md). Recording initials and entering the leaderboard are never required for the Vault.
-4. In two independent browsers, open the game and `?view=board`. Rescue one tool without selecting Online run. The board's global meter should advance within a polling interval (five seconds plus network latency). Live gameplay and the Booth Top 10 remain local.
+4. In two independent browsers, open the game and `?view=board`. Rescue one tool without selecting Online run. The board's global meter should advance within a polling interval (five seconds plus network latency). Live gameplay status remains local; Booth Top 10 stays local unless `VITE_SCORES_URL` is also configured.
 
 Compose enables the global meter with its own PostgreSQL database. Static hosting alone cannot serve the API: omit the flag for standalone builds. Switching modes never imports old booth totals. Use a separate database and origin for a new event.
 

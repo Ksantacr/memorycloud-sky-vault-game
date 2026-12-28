@@ -219,6 +219,13 @@ export class MemoryCloudSession implements SessionContext {
     return entry
   }
 
+  showRemoteLeaderboard(remote: readonly LeaderboardEntry[]): void {
+    this._leaderboard = Leaderboard.fromEntries(remote)
+    const entries = this._leaderboard.entries()
+    this.emit({ type: 'leaderboard-updated', entries })
+    this._broadcast?.publish({ type: 'leaderboard-updated', entries })
+  }
+
   pauseBoothAutoReset(paused: boolean): void {
     this._boothResetPaused = paused
   }

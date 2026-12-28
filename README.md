@@ -44,7 +44,7 @@ One shared goal: **rescue 1,000 tools**. Every rescue counts, even on a loss or 
 
 **Global Community Vault:** On a configured server, every rescue automatically sends one anonymous receipt, even with Online run unchecked. Other devices refresh within about five seconds on a healthy connection. The meter shows confirmed progress and flags pending rescues during outages. Score submission is separate and optional.
 
-**Offline booth:** Static builds keep a browser-local counter. Open `?view=board` in the same browser profile and origin for live gameplay and Booth Top 10. Only the global rescue meter spans devices. The meter unlocks **First Light**, **Clear Skies**, **Sunset** and **Golden Sky** at 250, 500, 750 and 1,000 rescues. The count keeps growing after completion.
+**Offline booth:** Static builds keep a browser-local counter. Open `?view=board` in the same browser profile and origin for live gameplay and Booth Top 10. Without a configured scores API, only the global rescue meter spans devices. The meter unlocks **First Light**, **Clear Skies**, **Sunset** and **Golden Sky** at 250, 500, 750 and 1,000 rescues. The count keeps growing after completion.
 
 See [Community Vault setup](docs/community-vault.md) for hosted configuration, privacy, retries and verification.
 
@@ -115,9 +115,11 @@ docker compose up
 
 Wait for Vite's ready message, then open http://127.0.0.1:5173. The first start pulls images and installs locked dependencies in the web container. No host Node.js, Neon account or environment file is required.
 
-Choose PLAY and check **Online run** before START to request a server seed. SAVE at the end submits initials, accepted picks and elapsed time for verification. The booth leaderboard and spectator board remain local. If the ticket request fails, play continues offline. A failed submission does not undo the booth save. Online replay asks for consent again.
+When `VITE_SCORES_URL` is configured, both the game and `?view=board` load the online Top 10 via `GET` on startup, falling back to local browser storage if the request fails. The spectator board also polls every 15 seconds and refetches on leaderboard updates; live run status stays local to the browser profile.
 
-Compose sets `VITE_SCORES_URL=/api/scores`. For a hosted build, set this variable to a same-origin path before building. Leave it unset for offline-only builds. No scores API requests are made without opting in.
+Choose PLAY and check **Online run** before START to request a server seed. SAVE at the end submits initials, accepted picks and elapsed time for verification, then refreshes the online Top 10 when verified. If the ticket request fails, play continues offline. A failed submission does not undo the booth save. Online replay asks for consent again.
+
+Compose sets `VITE_SCORES_URL=/api/scores`. For a hosted build, set this variable to a same-origin path before building. Leave it unset for offline-only builds (zero `/api/scores` requests). On configured builds, read-only `GET` requests load the Top 10 while ranked run tickets and score writes (`POST`/`PUT`) still require opting in to **Online run**.
 
 With the local stack running, developers with Playwright installed can run `npx playwright test -c tests/online/playwright.config.ts`. This writes a test score to local PostgreSQL.
 

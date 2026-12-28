@@ -54,7 +54,7 @@ test('Global Vault counts a disconnected rescue across browsers without score op
   const board = await browser.newPage()
   const scores: string[] = []
   page.on('request', request => {
-    if (request.url().includes('/api/scores')) scores.push(request.url())
+    if (request.url().includes('/api/scores') && request.method() !== 'GET') scores.push(request.url())
   })
   await board.goto(host + '?view=board')
   const meter = board.getByTestId('community-vault')

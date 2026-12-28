@@ -347,6 +347,38 @@ describe('Leaderboard tie-breakers', () => {
     expect(entries[2].id).toBe('topLowerScore')
     expect(entries.some((e) => e.id === 'lowPctHighScore')).toBe(false)
   })
+
+  it('replaces the displayed leaderboard with remote entries without overwriting local storage', () => {
+    const localEntry: LeaderboardEntry = {
+      id: 'local-1',
+      initials: 'LOC',
+      collectionCount: 1,
+      collectionPercent: 5,
+      score: 200,
+      elapsedMs: 14_000,
+      wavesSurvived: 1,
+      recordedAt: '2026-12-27T00:00:00.000Z',
+    }
+    const remoteEntry: LeaderboardEntry = {
+      id: 'remote-1',
+      initials: 'REM',
+      collectionCount: 20,
+      collectionPercent: 100,
+      score: 8400,
+      elapsedMs: 108_000,
+      wavesSurvived: 11,
+      recordedAt: '2026-12-27T00:05:00.000Z',
+    }
+    const { session, repo } = createSession(42, [localEntry])
+    const events: DomainEvent[] = []
+    session.subscribe((event) => events.push(event))
+
+    session.showRemoteLeaderboard([remoteEntry])
+
+    expect(session.getViewState().leaderboard).toEqual([remoteEntry])
+    expect(events).toContainEqual({ type: 'leaderboard-updated', entries: [remoteEntry] })
+    expect(repo.saved).toEqual([localEntry])
+  })
 })
 
 describe('Drift trajectories & SeparationSolver', () => {

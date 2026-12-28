@@ -105,6 +105,10 @@ export class SpectatorBoardView {
     })
   }
 
+  showEntries(entries: readonly LeaderboardEntry[]): void {
+    this.renderEntries(entries)
+  }
+
   dispose(): void {
     this.unsubscribe()
     this.clearStaleTimer()

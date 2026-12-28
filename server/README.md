@@ -16,7 +16,7 @@ The Vercel Node handler requires a server-only DATABASE_URL (use the Neon pooled
 
 - POST without a body issues a private token and seed (201). Start the seeded simulation after receiving them.
 - PUT with Authorization: Bearer <token> and Content-Type: application/json submits the transcript above (16 KiB maximum). A successful response contains the saved entry (201). Invalid transcripts (422) do not consume the ticket. An atomic conditional update prevents a second save (409). Never publish the token.
-- GET returns up to ten entries ranked by vault percentage, score, then fastest time. Public IDs are independent of tokens.
+- GET returns up to ten entries ranked by vault percentage, score, then fastest time. Public IDs are independent of tokens. When `VITE_SCORES_URL` is set, the game fetches this endpoint on startup and after verified submissions, and `?view=board` fetches on load, on leaderboard change notifications, and every 15 seconds (falling back to local storage if the initial read fails).
 
 Tickets expire after 15 minutes of wall time, including pauses and submission time. Replay and cleanup share TICKET_LIFETIME_MS. Issuance removes at most 32 expired pending tickets, skipping locked rows for a later batch. Completed scores are retained.
 
