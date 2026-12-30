@@ -2,11 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 const PICK_AT_MS = 8000
 
-async function intro(page: Page, path = '/') {
+async function startRun(page: Page, path = '/') {
   await page.goto(path)
   await page.getByTestId('btn-play').click()
-  await page.getByRole('checkbox', { name: /online/i }).check({ timeout: 5000 })
-  await page.getByTestId('btn-start').click()
 }
 
 async function save(page: Page) {
@@ -20,7 +18,9 @@ test('a real accepted pick replays and saves on the local scores API', async ({ 
   const now = Date.now()
   await page.clock.install({ time: now })
   await page.clock.pauseAt(now + 60_000)
-  await intro(page, '/?testClock=1')
+  const ticket = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/api/scores'))
+  await startRun(page, '/?testClock=1')
+  expect((await ticket).status()).toBe(201)
   await expect.poll(() => page.evaluate(() => window.__memoryCloudTelemetry!.getState().phase)).toBe('reveal')
   const started = performance.now()
   await page.evaluate(ms => window.__memoryCloudTelemetry!.advanceMs!(ms), PICK_AT_MS)
@@ -55,32 +55,31 @@ test('ticket failure keeps play and saving local', async ({ page }) => {
     methods.push(route.request().method())
     return route.fulfill({ status: 503 })
   })
-  await intro(page, '/?testClock=1')
+  await startRun(page, '/?testClock=1')
   await page.waitForFunction(() => window.__memoryCloudTelemetry?.getState().phase !== 'title')
   await page.evaluate(() => window.__memoryCloudTelemetry!.advanceMs!(16000))
   await save(page)
-  await expect(page.getByTestId('saved-notice')).toContainText('Booth')
+  await expect(page.getByTestId('saved-notice')).toContainText('Saved to Leaderboard!')
   await expect(page.getByTestId('end-leaderboard').locator('.lb-initials')).toHaveText(['T4X'])
   expect(methods.filter(m => m !== 'GET')).toEqual(['POST'])
 })
 
-test('failed submission keeps the booth entry and replay requires fresh consent', async ({ page }) => {
+test('failed submission keeps the local entry and replay starts directly with a fresh ticket', async ({ page }) => {
   const methods: string[] = []
   await page.route('**/api/scores', route => {
     methods.push(route.request().method())
     if (route.request().method() === 'POST') return route.continue()
     return route.fulfill({ status: 503 })
   })
-  await intro(page, '/?testClock=1')
+  await startRun(page, '/?testClock=1')
   await page.waitForFunction(() => window.__memoryCloudTelemetry?.getState().phase !== 'title')
   await page.evaluate(() => window.__memoryCloudTelemetry!.advanceMs!(16000))
   await save(page)
-  await expect(page.getByTestId('saved-notice')).toContainText('Online save unconfirmed')
+  await expect(page.getByTestId('saved-notice')).toContainText('Saved locally · Online leaderboard unreachable')
   await expect(page.getByTestId('end-leaderboard')).toContainText('T4X')
   await page.getByTestId('btn-play-again').click()
-  await expect(page.getByRole('checkbox')).not.toBeChecked()
-  await page.getByTestId('btn-start').click()
-  await page.evaluate(() => window.__memoryCloudTelemetry!.advanceMs!(16000))
-  await save(page)
-  expect(methods.filter(m => m !== 'GET')).toEqual(['POST', 'PUT'])
+  await expect.poll(() => page.evaluate(() => window.__memoryCloudTelemetry!.getState().phase)).toBe('reveal')
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await expect(page.getByTestId('btn-start')).toHaveCount(0)
+  expect(methods.filter(m => m !== 'GET')).toEqual(['POST', 'PUT', 'POST'])
 })

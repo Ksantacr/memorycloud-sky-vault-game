@@ -43,7 +43,7 @@ export class OnlineRun {
   static async open(endpoint: string): Promise<OnlineRun | undefined> {
     try {
       const response = await fetch(endpoint, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(4000),
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(2500),
       })
       if (response.status !== 201) return
       const { token, seed } = await response.json()

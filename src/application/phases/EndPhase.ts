@@ -12,7 +12,7 @@ export class EndPhase implements PhaseHandler {
     context.prepareEndPhase()
   }
 
-  step(context: SessionContext, dtMs: number): void {
-    context.stepBoothReset(dtMs)
+  step(): void {
+    // End screens remain open until the player explicitly restarts or returns to title.
   }
 }
