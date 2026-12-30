@@ -3,7 +3,14 @@ import { CommunityVault, type CommunityProgress, type CommunitySyncStatus } from
 const PREFIX = 'memorycloud.rescue.v1.'
 const KEY = /^memorycloud\.rescue\.v1\.[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 const ENDPOINT = '/api/community'
+const DEFAULT_POLL_INTERVAL_MS = 10_000
+const DEFAULT_RETRY_INTERVAL_MS = 5_000
 type Render = (progress: CommunityProgress | undefined, status: CommunitySyncStatus) => void
+
+export interface CommunityVaultWatchOptions {
+  readonly pollIntervalMs?: number
+  readonly retryIntervalMs?: number
+}
 
 // Generate a fresh receipt per pickup, including on HTTP LAN previews.
 function receipt(): string {
@@ -24,6 +31,8 @@ export class GlobalCommunityVault {
   private rejected = 0
   private offline = false
   private temporary = false
+  private retryTimer?: ReturnType<typeof setTimeout>
+  private retryIntervalMs = DEFAULT_RETRY_INTERVAL_MS
   private render?: Render
 
   constructor() {
@@ -36,16 +45,46 @@ export class GlobalCommunityVault {
     }
   }
 
-  watch(render: Render): () => void {
+  watch(render: Render, options: CommunityVaultWatchOptions = {}): () => void {
+    const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS
+    this.retryIntervalMs = options.retryIntervalMs ?? DEFAULT_RETRY_INTERVAL_MS
     this.render = render
     this.publish()
     this.sync()
-    const timer = window.setInterval(this.sync, 5000)
-    window.addEventListener('online', this.sync)
+
+    const doc = typeof document === 'undefined' ? undefined : document
+    const isHidden = (): boolean => doc?.visibilityState === 'hidden'
+    const pollTimer = pollIntervalMs > 0
+      ? window.setInterval(() => {
+          if (isHidden()) return
+          this.sync()
+        }, pollIntervalMs)
+      : undefined
+    const handleOnline = (): void => {
+      if (pollIntervalMs > 0) {
+        this.sync()
+        return
+      }
+      void this.flush()
+    }
+    const handleVisibility = (): void => {
+      if (doc?.visibilityState !== 'visible') return
+      if (pollIntervalMs > 0) {
+        this.sync()
+        return
+      }
+      if (this.pending.size > 0) void this.flush()
+    }
+    window.addEventListener('online', handleOnline)
+    const listenVisibility = doc !== undefined && typeof doc.addEventListener === 'function'
+    if (listenVisibility) doc.addEventListener('visibilitychange', handleVisibility)
+
     return () => {
       this.render = undefined
-      window.clearInterval(timer)
-      window.removeEventListener('online', this.sync)
+      this.clearRetryTimer()
+      if (pollTimer !== undefined) window.clearInterval(pollTimer)
+      window.removeEventListener('online', handleOnline)
+      if (listenVisibility) doc.removeEventListener('visibilitychange', handleVisibility)
     }
   }
 
@@ -84,14 +123,35 @@ export class GlobalCommunityVault {
   private async flush(): Promise<void> {
     if (this.sending || !this.pending.size) return
     this.sending = true
+    this.clearRetryTimer()
     try {
-      for (const id of this.pending) await this.deliver(id)
+      while (this.pending.size > 0) {
+        const next = this.pending.values().next().value
+        if (next === undefined) break
+        await this.deliver(next)
+      }
     } catch {
       this.retrying = true
       this.publish()
+      this.scheduleRetry()
     } finally {
       this.sending = false
     }
+  }
+
+  private scheduleRetry(): void {
+    if (!this.pending.size || this.retryTimer !== undefined) return
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined
+      if (!this.pending.size) return
+      void this.flush()
+    }, this.retryIntervalMs)
+  }
+
+  private clearRetryTimer(): void {
+    if (this.retryTimer === undefined) return
+    clearTimeout(this.retryTimer)
+    this.retryTimer = undefined
   }
 
   private async deliver(id: string): Promise<void> {

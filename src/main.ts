@@ -14,6 +14,7 @@ const communityStore = new LocalCommunityVault()
 const globalVault = import.meta.env.VITE_GLOBAL_VAULT === 'true' ? new GlobalCommunityVault() : undefined
 
 const ONLINE_BOARD_REFRESH_MS = 15_000
+const COMMUNITY_BOARD_POLL_MS = 10_000
 
 // Online boards rank only verified runs, so a game tab's local list becomes a refetch signal.
 function refetchOnLeaderboardChange(inner: BoardBroadcastPort, refetch: () => void): BoardBroadcastPort {
@@ -67,7 +68,10 @@ function mountSpectatorMode(root: HTMLElement, audio: HybridAudioEngine): () => 
     board.community.update(vault.progress(), communityStore.temporary)
   }
   refreshCommunity()
-  const stopVault = globalVault?.watch((progress, status) => board.community.updateGlobal(progress, status))
+  const stopVault = globalVault?.watch(
+    (progress, status) => board.community.updateGlobal(progress, status),
+    { pollIntervalMs: COMMUNITY_BOARD_POLL_MS },
+  )
   const handleStorage = (event: StorageEvent): void => {
     if (event.key === COMMUNITY_KEY) return refreshCommunity()
     if (event.key === null) refreshCommunity()

@@ -1,9 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { CommunityVault, type CommunitySyncStatus } from '../../src/application/CommunityVault'
-import { GlobalCommunityVault } from '../../src/infrastructure/GlobalCommunityVault'
+import { GlobalCommunityVault, type CommunityVaultWatchOptions } from '../../src/infrastructure/GlobalCommunityVault'
 import { CommunityMeter } from '../../src/presentation/ui/CommunityMeter'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 function createStorageStub() {
   const data = new Map<string, string>()
@@ -77,6 +80,7 @@ function createFakeElement(): FakeElement {
 function startVault(
   write: () => Promise<Response>,
   read: () => Promise<Response> = () => Promise.resolve(Response.json({ total: 10 })),
+  options?: CommunityVaultWatchOptions,
 ) {
   const { storage, data } = createStorageStub()
   const win = Object.assign(new EventTarget(), { setInterval, clearInterval })
@@ -88,7 +92,7 @@ function startVault(
   const updates: { total?: number; status: CommunitySyncStatus }[] = []
   const stop = vault.watch((progress, status) => {
     updates.push({ total: progress?.total, status })
-  })
+  }, options)
   return { vault, updates, stop, storage: data, window: win }
 }
 
@@ -229,4 +233,95 @@ it('renders active notices and keeps milestone hints alongside rejected counts',
 
   meter.updateGlobal(progress, { pending: 0, rejected: 1, offline: false, retrying: false, temporary: false })
   expect(hint.textContent).toBe('Anonymous · Storm · 238 rescues to First Light · 1 rejected')
+})
+
+it('keeps immediate PUT writes while disabling GET polling during gameplay', async () => {
+  vi.useFakeTimers()
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+  vi.stubGlobal('document', doc)
+  const read = vi.fn<() => Promise<Response>>(() => Promise.resolve(Response.json({ total: 10 })))
+  const write = vi.fn<() => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json({ total: 11 }))
+    .mockResolvedValueOnce(Response.json({ total: 12 }))
+  const { vault, updates, stop, storage, window: win } = startVault(write, read, { pollIntervalMs: 0 })
+  try {
+    await vi.advanceTimersByTimeAsync(0)
+    expect(read).toHaveBeenCalledTimes(1)
+
+    vault.contribute()
+    vault.contribute()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(storage.size).toBe(0)
+    expect(updates.at(-1)).toMatchObject({ total: 12, status: { pending: 0 } })
+
+    win.dispatchEvent(new Event('online'))
+    doc.visibilityState = 'hidden'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    doc.visibilityState = 'visible'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    expect(read).toHaveBeenCalledTimes(1)
+  } finally {
+    stop()
+  }
+})
+
+it('polls dashboard every 10s while visible and retries failed pending writes without periodic GETs', async () => {
+  vi.useFakeTimers()
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+  vi.stubGlobal('document', doc)
+
+  const read = vi.fn<() => Promise<Response>>(() => Promise.resolve(Response.json({ total: 10 })))
+  const write = vi.fn<() => Promise<Response>>()
+  const board = startVault(write, read, { pollIntervalMs: 10_000 })
+  try {
+    await vi.advanceTimersByTimeAsync(0)
+    expect(read).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(read).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(read).toHaveBeenCalledTimes(2)
+
+    doc.visibilityState = 'hidden'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(read).toHaveBeenCalledTimes(2)
+
+    doc.visibilityState = 'visible'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(read).toHaveBeenCalledTimes(3)
+  } finally {
+    board.stop()
+  }
+
+  const retryRead = vi.fn<() => Promise<Response>>(() => Promise.resolve(Response.json({ total: 10 })))
+  const retryWrite = vi.fn<() => Promise<Response>>()
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ total: 11 }))
+  const game = startVault(retryWrite, retryRead, { pollIntervalMs: 0, retryIntervalMs: 5_000 })
+  try {
+    await vi.advanceTimersByTimeAsync(0)
+    expect(retryRead).toHaveBeenCalledTimes(1)
+
+    game.vault.contribute()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(retryWrite).toHaveBeenCalledTimes(1)
+    expect(game.updates.at(-1)?.status).toMatchObject({ pending: 1, retrying: true })
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(retryWrite).toHaveBeenCalledTimes(2)
+    expect(game.updates.at(-1)).toMatchObject({ total: 11, status: { pending: 0, retrying: false } })
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(retryRead).toHaveBeenCalledTimes(1)
+    expect(retryWrite).toHaveBeenCalledTimes(2)
+  } finally {
+    game.stop()
+  }
 })
