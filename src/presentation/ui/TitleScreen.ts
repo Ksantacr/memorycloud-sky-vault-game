@@ -1,11 +1,11 @@
 import { BUG_SVG } from '../BugIcon'
 import { CommunityMeter } from './CommunityMeter'
+import { CLOUD9_BRAND_LOGO_URL } from '../../infrastructure/assets/cloud9Icons'
 import { JETBRAINS_BRAND_LOGO_URL, getJetBrainsLogoUrl } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement } from './format'
 
 export interface TitleScreenCallbacks {
-  readonly onlineAvailable?: boolean
-  readonly onPlay: (online: boolean) => void
+  readonly onPlay: () => void
 }
 
 interface TitleModal {
@@ -22,20 +22,21 @@ export class TitleScreen {
 
   private readonly callbacks: TitleScreenCallbacks
   private readonly playBtn: HTMLButtonElement
+  private readonly howToPlayBtn: HTMLButtonElement
   private readonly creditsBtn: HTMLButtonElement
   private readonly credits: TitleModal
   private readonly intro: TitleModal
   private readonly startBtn: HTMLButtonElement
-  private readonly online = document.createElement('input')
-  private readonly onlineLabel = createElement('label', 'online-choice')
   private helpButton: HTMLButtonElement | null = null
   private activeModal: TitleModal | null = null
 
+  private readonly handlePlay = (): void => {
+    this.callbacks.onPlay()
+  }
+
   private readonly handleStart = (): void => {
     if (this.activeModal !== this.intro) return
-    if (this.isPaused) return this.closeModal()
-    this.closeModal(false)
-    this.callbacks.onPlay(this.online.checked)
+    this.closeModal()
   }
 
   get tutorialBackdrop(): HTMLElement {
@@ -46,17 +47,19 @@ export class TitleScreen {
     return this.helpButton !== null
   }
 
+  get isModalOpen(): boolean {
+    return this.activeModal !== null
+  }
+
   showTutorial(button: HTMLButtonElement): void {
     if (this.activeModal) return
     this.helpButton = button
-    this.onlineLabel.hidden = true
     this.startBtn.textContent = 'RESUME'
     this.openModal(this.intro, this.startBtn)
   }
 
-  readonly openIntro = (): void => {
-    this.onlineLabel.hidden = false
-    this.online.checked = false
+  private readonly handleOpenIntro = (): void => {
+    this.startBtn.textContent = 'GOT IT'
     this.openModal(this.intro, this.startBtn)
   }
 
@@ -97,12 +100,20 @@ export class TitleScreen {
 
     // Top hero framing — leaves center sky arena wide open
     const hero = createElement('header', 'title-hero')
+    const cobrand = createElement('div', 'title-cobrand')
+    const cobrandLogo = document.createElement('img')
+    cobrandLogo.src = CLOUD9_BRAND_LOGO_URL
+    cobrandLogo.alt = ''
+    cobrandLogo.className = 'title-cobrand-logo'
+    cobrandLogo.setAttribute('aria-hidden', 'true')
+    cobrand.append(cobrandLogo, createElement('span', 'title-cobrand-text', 'Cloud9 × JetBrains'))
+
     const wordmarkRow = createElement('div', 'title-wordmark-row')
     const heading = createElement('h1', 'title-heading', 'MEMORYCLOUD')
     const badge = createElement('span', 'title-badge', 'SKY VAULT')
     wordmarkRow.append(heading, badge)
     const hook = createElement('p', 'title-hook', 'Memorize, avoid the bugs, and enjoy!')
-    hero.append(wordmarkRow, hook)
+    hero.append(cobrand, wordmarkRow, hook)
 
     // Bottom docked action strip
     const dock = createElement('div', 'title-dock')
@@ -110,7 +121,12 @@ export class TitleScreen {
     this.playBtn = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'PLAY')
     this.playBtn.type = 'button'
     this.playBtn.setAttribute('data-testid', 'btn-play')
-    this.playBtn.addEventListener('click', this.openIntro)
+    this.playBtn.addEventListener('click', this.handlePlay)
+
+    this.howToPlayBtn = createElement('button', 'title-secondary-link', 'How to Play')
+    this.howToPlayBtn.type = 'button'
+    this.howToPlayBtn.setAttribute('data-testid', 'btn-how-to-play')
+    this.howToPlayBtn.addEventListener('click', this.handleOpenIntro)
 
     const boardLink = createElement('a', 'title-secondary-link', 'Spectator Board')
     boardLink.dataset.openBoard = ''
@@ -122,23 +138,13 @@ export class TitleScreen {
     this.creditsBtn.setAttribute('data-testid', 'btn-credits')
     this.creditsBtn.addEventListener('click', this.handleOpenCredits)
 
-    this.actions.append(this.playBtn, boardLink, this.creditsBtn)
+    this.actions.append(this.playBtn, this.howToPlayBtn, boardLink, this.creditsBtn)
     dock.append(this.community.element, this.actions)
 
     this.credits = buildModal(this.creditsBtn, 'credits', 'Credits & Licenses')
     appendCredits(this.credits.card)
-    this.intro = buildModal(this.playBtn, 'intro', 'Collect all 20 tools in record time!')
+    this.intro = buildModal(this.howToPlayBtn, 'intro', 'Collect all 20 tools in record time!')
     this.startBtn = appendIntro(this.intro.card)
-    if (this.callbacks.onlineAvailable) {
-      this.online.type = 'checkbox'
-      const choice = createElement('span', 'online-choice-copy')
-      choice.append(
-        createElement('strong', '', 'Online run'),
-        createElement('span', '', 'SAVE sends your initials and replay.'),
-      )
-      this.onlineLabel.append(this.online, choice)
-      this.startBtn.before(this.onlineLabel)
-    }
     this.startBtn.addEventListener('click', this.handleStart)
     for (const modal of [this.credits, this.intro]) {
       modal.closeBtn.addEventListener('click', this.handleClose)
@@ -175,8 +181,11 @@ export class TitleScreen {
     if (this.helpButton) {
       this.helpButton.focus()
       this.helpButton = null
-      this.startBtn.textContent = 'START'
+      this.startBtn.textContent = 'GOT IT'
       return
+    }
+    if (modal === this.intro) {
+      this.startBtn.textContent = 'GOT IT'
     }
     if (restoreFocus && !this.element.classList.contains('is-hidden')) {
       modal.opener.focus()
@@ -184,7 +193,8 @@ export class TitleScreen {
   }
 
   dispose(): void {
-    this.playBtn.removeEventListener('click', this.openIntro)
+    this.playBtn.removeEventListener('click', this.handlePlay)
+    this.howToPlayBtn.removeEventListener('click', this.handleOpenIntro)
     this.startBtn.removeEventListener('click', this.handleStart)
     this.creditsBtn.removeEventListener('click', this.handleOpenCredits)
     for (const modal of [this.credits, this.intro]) {
@@ -196,7 +206,7 @@ export class TitleScreen {
 
   private trapFocus(event: KeyboardEvent, card: HTMLElement): void {
     const focusables = card.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), a[href], label:not([hidden]) input, [tabindex]:not([tabindex="-1"])',
+      'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
     )
     if (focusables.length === 0) {
       return
@@ -345,7 +355,7 @@ function appendIntro(card: HTMLElement): HTMLButtonElement {
   tips.id = 'mc-intro-tips'
   card.setAttribute('aria-describedby', tips.id)
   const guide = buildIntroGuide()
-  const start = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'START')
+  const start = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'GOT IT')
   start.type = 'button'
   start.setAttribute('data-testid', 'btn-start')
   card.append(tips, guide, start)
@@ -354,23 +364,40 @@ function appendIntro(card: HTMLElement): HTMLButtonElement {
 
 function appendCredits(card: HTMLElement): void {
   const brandSection = createElement('div', 'credits-section')
-  brandSection.append(createElement('p', 'credits-section-label', 'Official Product Marks'))
-  const brandLink = createElement('a', 'credits-brand-box')
-  brandLink.href = 'https://www.jetbrains.com'
-  brandLink.target = '_blank'
-  brandLink.rel = 'noopener noreferrer'
-  brandLink.setAttribute('aria-label', 'Visit JetBrains website')
+  brandSection.append(createElement('p', 'credits-section-label', 'Cloud9 × JetBrains Hackathon'))
+
+  const brandRow = createElement('div', 'credits-brand-row')
+
+  const c9Link = createElement('a', 'credits-brand-box')
+  c9Link.href = 'https://cloud9.gg'
+  c9Link.target = '_blank'
+  c9Link.rel = 'noopener noreferrer'
+  c9Link.setAttribute('aria-label', 'Visit Cloud9 website')
+  const c9Img = document.createElement('img')
+  c9Img.className = 'credits-c9-logo'
+  c9Img.src = CLOUD9_BRAND_LOGO_URL
+  c9Img.alt = 'Cloud9'
+  const c9Wordmark = createElement('span', 'credits-c9-wordmark', 'Cloud9')
+  c9Link.append(c9Img, c9Wordmark)
+
+  const jbLink = createElement('a', 'credits-brand-box')
+  jbLink.href = 'https://www.jetbrains.com'
+  jbLink.target = '_blank'
+  jbLink.rel = 'noopener noreferrer'
+  jbLink.setAttribute('aria-label', 'Visit JetBrains website')
   const logoImg = document.createElement('img')
   logoImg.className = 'credits-brand-logo'
   logoImg.src = JETBRAINS_BRAND_LOGO_URL
   logoImg.alt = 'JetBrains'
-  brandLink.append(logoImg)
+  jbLink.append(logoImg)
+
+  brandRow.append(c9Link, jbLink)
   brandSection.append(
-    brandLink,
+    brandRow,
     createElement(
       'p',
       'credits-text',
-      'Copyright © 2026 JetBrains s.r.o. JetBrains, the JetBrains logo, and all JetBrains product names and logos are trademarks of JetBrains s.r.o.',
+      'Built for the Cloud9 × JetBrains Hackathon. Cloud9 and the Cloud9 logo are trademarks of Cloud9 Esports, Inc. Copyright © 2026 JetBrains s.r.o. JetBrains, the JetBrains logo, and all JetBrains product names and logos are trademarks of JetBrains s.r.o.',
     ),
   )
 

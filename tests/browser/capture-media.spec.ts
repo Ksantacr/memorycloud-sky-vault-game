@@ -182,7 +182,6 @@ test.describe('Devpost Booth Media Capture (3:2 1500x1000)', () => {
 
     // 2. 01-reveal-phase.png — Wave 1 reveal phase with open crates & JetBrains logo capsules
     await page.getByTestId('btn-play').click()
-    await page.getByTestId('btn-start').click()
     let state = await getState(page)
     expect(state.phase).toBe('reveal')
     for (let i = 0; i < 4 && state.phase === 'reveal' && state.phaseRemainingMs > 1200; i += 1) {
@@ -223,7 +222,6 @@ test.describe('Devpost Booth Media Capture (3:2 1500x1000)', () => {
     // 5. 04-victory-vault-20.png — Real deterministic 100% Victory (20/20) with saved C9X score
     await page.goto('http://127.0.0.1:4180/?seed=7&testClock=1')
     await page.getByTestId('btn-play').click()
-    await page.getByTestId('btn-start').click()
     state = await getState(page)
     const priority: Record<string, number> = {
       collectible: 0,
@@ -249,6 +247,8 @@ test.describe('Devpost Booth Media Capture (3:2 1500x1000)', () => {
     expect(state.phase).toBe('victory')
     expect(state.rescuedToolIds.length).toBe(20)
 
+    await expect(page.getByTestId('vault-grid')).toBeVisible()
+    await expect(page.getByTestId('sky-finale')).toBeHidden()
     await page.getByTestId('input-initials').fill('C9X')
     await page.getByTestId('btn-save-score').click()
     await expect(page.getByTestId('saved-notice')).toBeVisible()

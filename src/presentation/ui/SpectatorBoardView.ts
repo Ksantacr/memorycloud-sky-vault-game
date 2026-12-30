@@ -1,8 +1,9 @@
 import type { BoardBroadcastPort } from '../../application/ports'
 import { CommunityMeter } from './CommunityMeter'
 import type { BoothBroadcastMessage, LeaderboardEntry } from '../../domain/types'
+import { CLOUD9_BRAND_LOGO_URL } from '../../infrastructure/assets/cloud9Icons'
 import { JETBRAINS_BRAND_LOGO_URL } from '../../infrastructure/assets/jetbrainsIcons'
-import { createElement, formatDuration, formatRank, formatScore, isActivePhase } from './format'
+import { createElement, formatDuration, formatRank, formatScore } from './format'
 
 export interface SpectatorBoardOptions {
   readonly soundControl: HTMLButtonElement
@@ -10,17 +11,12 @@ export interface SpectatorBoardOptions {
   readonly broadcast: BoardBroadcastPort
 }
 
-const LIVE_STATUS_STALE_MS = 15_000
-
 export class SpectatorBoardView {
   readonly community = new CommunityMeter()
   readonly element: HTMLElement
 
-  private readonly liveBarEl: HTMLElement
-  private readonly liveTextEl: HTMLElement
   private readonly tbodyEl: HTMLTableSectionElement
   private readonly unsubscribe: () => void
-  private staleTimerId: number | null = null
 
   constructor(options: SpectatorBoardOptions) {
     this.element = createElement('main', 'board-screen')
@@ -51,14 +47,6 @@ export class SpectatorBoardView {
 
     header.append(actions)
 
-    this.liveBarEl = createElement('div', 'board-live-bar')
-    this.liveBarEl.setAttribute('data-testid', 'board-live-status')
-    this.liveBarEl.setAttribute('aria-live', 'polite')
-    const dot = createElement('span', 'board-live-dot')
-    dot.setAttribute('aria-hidden', 'true')
-    this.liveTextEl = createElement('span', '', 'WAITING FOR NEXT CHALLENGER')
-    this.liveBarEl.append(dot, this.liveTextEl)
-
     const tableCard = createElement('section', 'board-table-card')
     tableCard.setAttribute('aria-label', 'Top 10 players')
     const table = createElement('table', 'board-table')
@@ -73,9 +61,23 @@ export class SpectatorBoardView {
     table.append(thead, this.tbodyEl)
     tableCard.append(table)
 
-    content.append(header, this.liveBarEl, this.community.element, tableCard)
+    content.append(header, this.community.element, tableCard)
 
     const footer = createElement('footer', 'board-footer')
+    const partnerLogos = createElement('div', 'board-partner-logos')
+
+    const c9Link = createElement('a', 'board-c9-link')
+    c9Link.href = 'https://cloud9.gg'
+    c9Link.target = '_blank'
+    c9Link.rel = 'noopener noreferrer'
+    c9Link.setAttribute('aria-label', 'Visit Cloud9 website')
+    const c9Img = document.createElement('img')
+    c9Img.className = 'board-c9-logo'
+    c9Img.src = CLOUD9_BRAND_LOGO_URL
+    c9Img.alt = 'Cloud9'
+    const c9Wordmark = createElement('span', 'board-c9-wordmark', 'Cloud9')
+    c9Link.append(c9Img, c9Wordmark)
+
     const jbLink = createElement('a', 'board-jb-link')
     jbLink.href = 'https://www.jetbrains.com'
     jbLink.target = '_blank'
@@ -87,12 +89,14 @@ export class SpectatorBoardView {
     jbImg.alt = 'JetBrains'
     jbLink.append(jbImg)
 
+    partnerLogos.append(c9Link, jbLink)
+
     const footerNote = createElement(
       'p',
       'board-footer-note',
-      'Copyright © 2026 JetBrains s.r.o. All JetBrains product names and logos are trademarks of JetBrains s.r.o.',
+      'Cloud9 × JetBrains Hackathon. Cloud9 and the Cloud9 logo are trademarks of Cloud9 Esports, Inc. Copyright © 2026 JetBrains s.r.o. All JetBrains product names and logos are trademarks of JetBrains s.r.o.',
     )
-    footer.append(jbLink, footerNote)
+    footer.append(partnerLogos, footerNote)
 
     this.element.append(clouds, content, footer)
     this.renderEntries(options.initialEntries)
@@ -108,43 +112,11 @@ export class SpectatorBoardView {
 
   dispose(): void {
     this.unsubscribe()
-    this.clearStaleTimer()
   }
 
   private handleMessage(message: BoothBroadcastMessage): void {
     if (message.type === 'leaderboard-updated') {
       this.renderEntries(message.entries)
-      return
-    }
-    if (message.type === 'live-run-status') {
-      this.renderLiveStatus(message)
-    }
-  }
-
-  private renderLiveStatus(
-    message: Extract<BoothBroadcastMessage, { readonly type: 'live-run-status' }>,
-  ): void {
-    this.clearStaleTimer()
-    if (!isActivePhase(message.phase)) {
-      this.setIdleStatus()
-      return
-    }
-    this.liveBarEl.classList.add('is-live')
-    this.liveTextEl.textContent = `LIVE: Wave ${message.wave} · ${message.rescuedCount}/${message.totalTools} rescued · Score ${formatScore(message.score)}`
-    this.staleTimerId = window.setTimeout(() => {
-      this.setIdleStatus()
-    }, LIVE_STATUS_STALE_MS)
-  }
-
-  private setIdleStatus(): void {
-    this.liveBarEl.classList.remove('is-live')
-    this.liveTextEl.textContent = 'WAITING FOR NEXT CHALLENGER'
-  }
-
-  private clearStaleTimer(): void {
-    if (this.staleTimerId !== null) {
-      window.clearTimeout(this.staleTimerId)
-      this.staleTimerId = null
     }
   }
 
