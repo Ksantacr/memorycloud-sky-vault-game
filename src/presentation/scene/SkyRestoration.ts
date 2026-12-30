@@ -1,5 +1,8 @@
 import type { GamePhaseName } from '../../domain/types'
 
+export const VICTORY_SKY_RESTORATION_SEC = 1.8
+const MILESTONE_SKY_RESTORATION_SEC = 0.85
+
 export class SkyRestoration {
   private stage = 3
   private target = 3
@@ -17,7 +20,10 @@ export class SkyRestoration {
   }
 
   advance(seconds: number): number {
-    const duration = this.target === 4 && this.stage >= 3 ? 1.1 : 0.85
+    const duration =
+      this.target === 4 && this.stage >= 3
+        ? VICTORY_SKY_RESTORATION_SEC
+        : MILESTONE_SKY_RESTORATION_SEC
     this.stage = Math.min(this.target, this.stage + seconds / duration)
     return this.stage
   }

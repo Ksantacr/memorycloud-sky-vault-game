@@ -13,59 +13,143 @@
 .has-finale.is-finale-playing .sky-finale {
   position: fixed;
   inset: 0;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
   text-align: center;
-  padding: 24px 24px 96px;
+  padding: 24px 20px 104px;
   pointer-events: none;
   z-index: 30;
 }
 
+.sky-finale-burst {
+  position: absolute;
+  width: min(76vw, 520px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 234, 138, 0.44) 0%,
+    rgba(51, 245, 230, 0.24) 38%,
+    rgba(0, 174, 239, 0) 72%
+  );
+  filter: blur(8px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sky-finale-banner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
 .sky-finale-title {
   color: #ffffff;
-  font-size: clamp(30px, 8vw, 92px);
+  font-size: clamp(32px, 8.5vw, 92px);
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: 0.06em;
-  text-shadow: 0 4px 0 #074884, 0 8px 28px #003661, 0 0 36px rgba(255, 224, 114, 0.45);
+  text-shadow: 0 4px 0 #074884, 0 8px 28px #003661, 0 0 42px rgba(255, 224, 114, 0.65);
 }
 
 .sky-finale-subtitle {
-  padding: 6px 16px;
+  padding: 7px 18px;
   border-radius: var(--mc-radius-pill);
-  background: rgba(10, 42, 84, 0.68);
-  border: 1.5px solid rgba(255, 224, 114, 0.78);
+  background: rgba(10, 42, 84, 0.78);
+  border: 1.5px solid rgba(255, 224, 114, 0.86);
   color: #fff6cf;
   font-family: var(--mc-font-mono);
-  font-size: clamp(12px, 2.2vw, 16px);
+  font-size: clamp(12px, 2.4vw, 16px);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  box-shadow: 0 6px 20px rgba(8, 36, 74, 0.35);
+  box-shadow: 0 6px 22px rgba(8, 36, 74, 0.42);
 }
 
-.sky-finale-skip {
+.sky-finale-cta {
   position: absolute;
-  bottom: max(28px, env(safe-area-inset-bottom));
+  z-index: 2;
+  bottom: max(36px, calc(env(safe-area-inset-bottom) + 24px));
   left: 0;
   right: 0;
   margin-inline: auto;
   width: fit-content;
-  min-height: 44px;
-  padding: 10px 22px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.sky-finale-skip {
+  min-height: 48px;
+  padding: 12px 30px;
   pointer-events: auto;
-  color: #f4faff;
-  background: rgba(14, 42, 78, 0.76);
+  border-color: rgba(255, 240, 176, 0.92);
+  box-shadow: 0 10px 26px rgba(8, 34, 72, 0.5),
+    0 2px 0 rgba(255, 255, 255, 0.52) inset,
+    0 0 22px rgba(51, 245, 230, 0.48);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.sky-finale-countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px 7px;
+  border-radius: 14px;
+  background: rgba(10, 34, 68, 0.8);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border-color: rgba(180, 228, 255, 0.72);
-  box-shadow: 0 8px 22px rgba(8, 34, 72, 0.42);
-  font-size: 14px;
+  border: 1px solid rgba(164, 224, 255, 0.58);
+  box-shadow: 0 6px 18px rgba(8, 30, 64, 0.36);
+}
+
+.sky-finale-countdown-text {
+  color: #eef9ff;
+  font-family: var(--mc-font-mono);
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sky-finale-countdown-track {
+  width: 148px;
+  height: 5px;
+  border-radius: var(--mc-radius-pill);
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.sky-finale-countdown-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffd24c 0%, #33f5e6 100%);
+  transition: width 240ms linear;
+}
+
+@media (max-width: 760px) {
+  .has-finale.is-finale-playing .sky-finale {
+    padding: 24px 16px 128px;
+  }
+
+  .sky-finale-cta {
+    bottom: max(56px, calc(env(safe-area-inset-bottom) + 32px));
+  }
 }
 
 .vault-buttons .mc-btn {
@@ -106,16 +190,20 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .has-finale.is-finale-playing .sky-finale-burst {
+    animation: finale-burst-in 1800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
   .has-finale.is-finale-playing .sky-finale-title {
-    animation: finale-title-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: finale-title-in 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .has-finale.is-finale-playing .sky-finale-subtitle {
-    animation: finale-subtitle-in 420ms 140ms ease-out both;
+    animation: finale-subtitle-in 620ms 260ms ease-out both;
   }
 
-  .has-finale.is-finale-playing .sky-finale-skip {
-    animation: finale-skip-in 260ms ease-out both;
+  .has-finale.is-finale-playing .sky-finale-cta:not(.is-hidden) {
+    animation: finale-cta-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .has-finale.is-results-revealed .end-layout {
@@ -127,27 +215,72 @@
   }
 }
 
+@keyframes finale-burst-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  55% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+}
+
 @keyframes finale-title-in {
-  from { opacity: 0; transform: scale(0.84); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes finale-subtitle-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-@keyframes finale-skip-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes finale-cta-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes reveal-results {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes dock-tool {
-  from { opacity: 0; transform: scale(0.6) translateY(-18px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: scale(0.6) translateY(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

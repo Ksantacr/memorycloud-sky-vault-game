@@ -4,10 +4,11 @@ import './finale.css'
 import type { EndReason, GameViewState, JetBrainsToolId, LeaderboardEntry } from '../../domain/types'
 import { getJetBrainsLogoUrl } from '../../infrastructure/assets/jetbrainsIcons'
 import { createElement, formatDuration, formatRank, formatScore, sanitizeInitials } from './format'
-
-const FINALE_DURATION_MS = 2600
-const FINALE_REDUCED_DURATION_MS = 1000
-const FINALE_SKIP_DELAY_MS = 800
+import {
+  FINALE_COUNTDOWN_SECONDS,
+  VictoryFinaleController,
+  type VictoryFinaleSnapshot,
+} from './VictoryFinaleController'
 
 export interface VaultEndScreenCallbacks {
   readonly onlineAvailable: boolean
@@ -21,7 +22,11 @@ export class VaultEndScreen {
   readonly element: HTMLElement
 
   private readonly callbacks: VaultEndScreenCallbacks
+  private readonly finaleController: VictoryFinaleController
+  private readonly finaleCtaEl: HTMLElement
   private readonly skipFinaleBtn: HTMLButtonElement
+  private readonly countdownTextEl: HTMLElement
+  private readonly countdownFillEl: HTMLElement
   private readonly vaultCard: HTMLElement
   private readonly statusBadgeEl: HTMLElement
   private readonly titleEl: HTMLElement
@@ -40,14 +45,12 @@ export class VaultEndScreen {
   private readonly lbListEl: HTMLOListElement
 
   private isVisible = false
-  private finalePlaying = false
-  private finaleTimerId: number | null = null
-  private skipRevealTimerId: number | null = null
   private lastHeaderKey = ''
   private lastRescuedKey = ''
   private lastTelemetryKey = ''
   private lastSavedState: boolean | null = null
   private lastLeaderboardKey = ''
+  private lastCountdownSeconds = -1
 
   private readonly handlePlayAgain = (): void => {
     this.callbacks.onPlayAgain()
@@ -58,7 +61,7 @@ export class VaultEndScreen {
   }
 
   private readonly handleSkipFinale = (): void => {
-    this.revealResults()
+    this.finaleController.requestContinue()
   }
 
   private readonly handleInputChange = (): void => {
@@ -78,6 +81,9 @@ export class VaultEndScreen {
 
   constructor(callbacks: VaultEndScreenCallbacks) {
     this.callbacks = callbacks
+    this.finaleController = new VictoryFinaleController((snapshot) => {
+      this.applyFinaleSnapshot(snapshot)
+    })
     this.element = createElement('section', 'end-screen is-hidden')
     this.element.setAttribute('data-testid', 'end-screen')
     this.element.tabIndex = -1
@@ -85,15 +91,47 @@ export class VaultEndScreen {
 
     const finale = createElement('div', 'sky-finale')
     finale.setAttribute('data-testid', 'sky-finale')
-    finale.setAttribute('role', 'status')
-    finale.setAttribute('aria-live', 'polite')
+
+    const finaleBurst = createElement('div', 'sky-finale-burst')
+    finaleBurst.setAttribute('aria-hidden', 'true')
+
+    const finaleBanner = createElement('div', 'sky-finale-banner')
+    finaleBanner.setAttribute('role', 'status')
+    finaleBanner.setAttribute('aria-live', 'polite')
     const finaleTitle = createElement('div', 'sky-finale-title', 'SKY RESTORED')
     const finaleSubtitle = createElement('div', 'sky-finale-subtitle', 'ALL 20 TOOLS RESCUED')
-    this.skipFinaleBtn = createElement('button', 'mc-btn sky-finale-skip is-hidden', 'View Vault →')
+    finaleBanner.append(finaleTitle, finaleSubtitle)
+
+    this.finaleCtaEl = createElement('div', 'sky-finale-cta is-hidden')
+    this.finaleCtaEl.setAttribute('data-testid', 'sky-finale-cta')
+
+    this.skipFinaleBtn = createElement(
+      'button',
+      'mc-btn mc-btn-primary sky-finale-skip is-hidden',
+      'View Vault →',
+    )
     this.skipFinaleBtn.type = 'button'
+    this.skipFinaleBtn.disabled = true
     this.skipFinaleBtn.setAttribute('data-testid', 'btn-skip-finale')
     this.skipFinaleBtn.addEventListener('click', this.handleSkipFinale)
-    finale.append(finaleTitle, finaleSubtitle, this.skipFinaleBtn)
+
+    const countdownEl = createElement('div', 'sky-finale-countdown')
+    countdownEl.setAttribute('data-testid', 'finale-countdown')
+    countdownEl.setAttribute('role', 'timer')
+    countdownEl.setAttribute('aria-live', 'off')
+    this.countdownTextEl = createElement(
+      'span',
+      'sky-finale-countdown-text',
+      `Continuing in ${FINALE_COUNTDOWN_SECONDS}s`,
+    )
+    const countdownTrack = createElement('span', 'sky-finale-countdown-track')
+    countdownTrack.setAttribute('aria-hidden', 'true')
+    this.countdownFillEl = createElement('span', 'sky-finale-countdown-fill')
+    countdownTrack.append(this.countdownFillEl)
+    countdownEl.append(this.countdownTextEl, countdownTrack)
+
+    this.finaleCtaEl.append(this.skipFinaleBtn, countdownEl)
+    finale.append(finaleBurst, finaleBanner, this.finaleCtaEl)
     this.element.append(finale)
 
     const layout = createElement('div', 'end-layout')
@@ -211,7 +249,7 @@ export class VaultEndScreen {
   }
 
   get isFinalePlaying(): boolean {
-    return this.finalePlaying
+    return this.finaleController.isPlaying
   }
 
   setSaveNotice(message: string): void {
@@ -237,8 +275,7 @@ export class VaultEndScreen {
   }
 
   dispose(): void {
-    this.clearFinaleTimers()
-    this.finalePlaying = false
+    this.finaleController.cancel()
     this.playAgainBtn.removeEventListener('click', this.handlePlayAgain)
     this.homeBtn.removeEventListener('click', this.handleHome)
     this.skipFinaleBtn.removeEventListener('click', this.handleSkipFinale)
@@ -258,74 +295,68 @@ export class VaultEndScreen {
   }
 
   private hide(): void {
-    if (!this.isVisible && !this.finalePlaying) {
+    if (!this.isVisible && !this.finaleController.isPlaying) {
       return
     }
-    this.clearFinaleTimers()
-    this.finalePlaying = false
+    this.finaleController.cancel()
     this.isVisible = false
+    this.lastCountdownSeconds = -1
     this.element.classList.add('is-hidden')
     this.element.classList.remove('has-finale', 'is-finale-playing', 'is-results-revealed')
-    this.skipFinaleBtn.classList.add('is-hidden')
+    this.setFinaleCtaVisible(false)
   }
 
   private startFinale(): void {
-    this.clearFinaleTimers()
-    this.finalePlaying = true
-    this.element.classList.add('has-finale', 'is-finale-playing')
-    this.element.classList.remove('is-results-revealed')
-    this.skipFinaleBtn.classList.add('is-hidden')
+    this.lastCountdownSeconds = -1
+    this.finaleController.start(prefersReducedMotion())
     this.element.focus()
-
-    const reducedMotion = prefersReducedMotion()
-    const durationMs = reducedMotion ? FINALE_REDUCED_DURATION_MS : FINALE_DURATION_MS
-    this.scheduleSkipReveal(reducedMotion)
-    this.finaleTimerId = window.setTimeout(() => {
-      this.revealResults()
-    }, durationMs)
-  }
-
-  private scheduleSkipReveal(reducedMotion: boolean): void {
-    if (reducedMotion) {
-      this.skipFinaleBtn.classList.remove('is-hidden')
-      return
-    }
-    this.skipRevealTimerId = window.setTimeout(() => {
-      this.skipRevealTimerId = null
-      this.skipFinaleBtn.classList.remove('is-hidden')
-    }, FINALE_SKIP_DELAY_MS)
   }
 
   private showGameOverResults(): void {
-    this.clearFinaleTimers()
-    this.finalePlaying = false
+    this.finaleController.cancel()
     this.element.classList.remove('has-finale', 'is-finale-playing')
     this.element.classList.add('is-results-revealed')
-    this.skipFinaleBtn.classList.add('is-hidden')
+    this.setFinaleCtaVisible(false)
     this.playAgainBtn.focus()
   }
 
-  private revealResults(): void {
-    this.clearFinaleTimers()
-    if (!this.finalePlaying) {
+  private applyFinaleSnapshot(snapshot: VictoryFinaleSnapshot): void {
+    if (snapshot.stage === 'restoring') {
+      this.element.classList.add('has-finale', 'is-finale-playing')
+      this.element.classList.remove('is-results-revealed')
+      this.setFinaleCtaVisible(false)
+      this.syncCountdownDisplay(snapshot)
       return
     }
-    this.finalePlaying = false
-    this.element.classList.remove('is-finale-playing')
-    this.element.classList.add('is-results-revealed')
-    this.skipFinaleBtn.classList.add('is-hidden')
-    this.element.focus()
+    if (snapshot.stage === 'countdown') {
+      this.setFinaleCtaVisible(true)
+      this.syncCountdownDisplay(snapshot)
+      return
+    }
+    if (snapshot.stage === 'revealed') {
+      this.element.classList.remove('is-finale-playing')
+      this.element.classList.add('is-results-revealed')
+      this.setFinaleCtaVisible(false)
+      this.element.focus()
+      return
+    }
+    this.element.classList.remove('has-finale', 'is-finale-playing', 'is-results-revealed')
+    this.setFinaleCtaVisible(false)
   }
 
-  private clearFinaleTimers(): void {
-    if (this.finaleTimerId !== null) {
-      window.clearTimeout(this.finaleTimerId)
-      this.finaleTimerId = null
+  private setFinaleCtaVisible(visible: boolean): void {
+    this.finaleCtaEl.classList.toggle('is-hidden', !visible)
+    this.skipFinaleBtn.classList.toggle('is-hidden', !visible)
+    this.skipFinaleBtn.disabled = !visible
+  }
+
+  private syncCountdownDisplay(snapshot: VictoryFinaleSnapshot): void {
+    if (snapshot.remainingSeconds === this.lastCountdownSeconds) {
+      return
     }
-    if (this.skipRevealTimerId !== null) {
-      window.clearTimeout(this.skipRevealTimerId)
-      this.skipRevealTimerId = null
-    }
+    this.lastCountdownSeconds = snapshot.remainingSeconds
+    this.countdownTextEl.textContent = `Continuing in ${snapshot.remainingSeconds}s`
+    this.countdownFillEl.style.width = `${Math.round(snapshot.remainingRatio * 100)}%`
   }
 
   private updateHeader(phase: 'victory' | 'gameover', endReason: EndReason): void {

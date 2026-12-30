@@ -26,7 +26,10 @@ it('reveals milestones 5/10/15 on wave-clear, holds 20 until victory, never adva
   const midVictory = sky.advance(0.55)
   expect(midVictory).toBeGreaterThan(3)
   expect(midVictory).toBeLessThan(4)
-  expect(sky.advance(2)).toBe(4)
+  const lateVictory = sky.advance(0.55)
+  expect(lateVictory).toBeGreaterThan(midVictory)
+  expect(lateVictory).toBeLessThan(4)
+  expect(sky.advance(1.0)).toBe(4)
 
   sky.sync('reveal', 0)
   expect(sky.advance(0)).toBe(0)

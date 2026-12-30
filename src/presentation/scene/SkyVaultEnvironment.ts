@@ -71,7 +71,9 @@ const SKY_FRAGMENT_SHADER = `
     float dawn = smoothstep(1.0, 2.0, uStage) - smoothstep(2.0, 3.0, uStage);
     sky += vec3(0.42, 0.19, 0.04) * dawn * (1.0 - below * 0.72);
     float restored = smoothstep(3.0, 4.0, uStage);
-    sky += vec3(0.09, 0.34, 0.21) * restored * (0.6 + wisps);
+    float auroraBand = smoothstep(-0.15, 0.55, elev);
+    sky += vec3(0.11, 0.36, 0.24) * restored * (0.62 + wisps);
+    sky += vec3(0.24, 0.2, 0.05) * restored * auroraBand * (0.35 + sunHalo * 2.5);
     gl_FragColor = vec4(sky, 1.0);
   }
 `

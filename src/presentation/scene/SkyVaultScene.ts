@@ -220,6 +220,9 @@ export class SkyVaultScene {
 
       case 'run-ended':
         this.vfx.triggerVictory(event.reason === 'vault-complete')
+        if (event.reason === 'vault-complete') {
+          this.vaultEnvironment.triggerDeckFlash('#FFD24C')
+        }
         return
 
       default:
@@ -416,7 +419,7 @@ export class SkyVaultScene {
 
   private updateCamera(dtSec: number): void {
     const celebrating = this.currentPhase === 'victory' && !this.reducedMotion.matches
-    this.finaleTime = celebrating ? Math.min(1, this.finaleTime + dtSec / 1.65) : 0
+    this.finaleTime = celebrating ? Math.min(1, this.finaleTime + dtSec / 2.2) : 0
     const sweep = Math.sin(Math.PI * this.finaleTime)
     if (celebrating) this.orbitAngle += dtSec * (0.22 + sweep * 0.55)
     if (!celebrating) {

@@ -522,9 +522,18 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(state.collectionPercent).toBe(100)
 
     const finale = gamePage.getByTestId('sky-finale')
+    const skipBtn = gamePage.getByTestId('btn-skip-finale')
+    const countdown = gamePage.getByTestId('finale-countdown')
     await expect(finale).toBeVisible()
     await expect(finale).toContainText('SKY RESTORED')
+    await expect(skipBtn).toBeHidden()
     await expect(gamePage.getByTestId('vault-grid')).toBeHidden()
+
+    await expect(skipBtn).toBeVisible({ timeout: 4000 })
+    await expect(countdown).toBeVisible()
+    await expect(countdown).toContainText(/Continuing in (20|19|18)s/)
+    await skipBtn.click()
+
     await expect(gamePage.getByTestId('vault-grid')).toBeVisible()
     await expect(finale).toBeHidden()
     await expect(gamePage.getByTestId('booth-reset-timer')).toHaveCount(0)
@@ -660,7 +669,11 @@ test.describe('MemoryCloud Booth Verification', () => {
 
     expect(state.phase).toBe('victory')
     const finale = page.getByTestId('sky-finale')
+    const skipBtn = page.getByTestId('btn-skip-finale')
+    const countdown = page.getByTestId('finale-countdown')
     await expect(finale).toBeVisible()
+    await expect(skipBtn).toBeHidden()
+    await expect(countdown).toBeHidden()
     await expect(page.getByTestId('vault-grid')).toBeHidden()
 
     const titleBox = await finale.locator('.sky-finale-title').boundingBox()
@@ -668,12 +681,96 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(Math.abs(titleBox!.x + titleBox!.width / 2 - 180)).toBeLessThan(24)
     expect(Math.abs(titleBox!.y + titleBox!.height / 2 - 337)).toBeLessThan(80)
 
-    const skipBtn = page.getByTestId('btn-skip-finale')
-    await expect(skipBtn).toBeVisible({ timeout: 2000 })
+    await expect(skipBtn).toBeVisible({ timeout: 4000 })
+    await expect(countdown).toBeVisible()
+    await expect(countdown).toContainText(/Continuing in (20|19|18)s/)
+    const skipBox = await skipBtn.boundingBox()
+    expect(skipBox).not.toBeNull()
+    expect(skipBox!.y + skipBox!.height).toBeLessThan(674)
+
     await skipBtn.tap()
     await expect(page.getByTestId('vault-grid')).toBeVisible()
     await expect(finale).toBeHidden()
     await expect(page.getByTestId('input-initials')).not.toBeFocused()
+
+    assertCleanTracker(tracker)
+  })
+
+  test('Mobile 390x844 victory gates View Vault behind Sky Restoration and auto-advances after 20s countdown', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const tracker = await setupOfflineAndErrorTracking(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.clock.install()
+    await page.goto('http://127.0.0.1:4180/?seed=7&testClock=1')
+
+    await page.getByTestId('btn-play').tap()
+    await page.getByTestId('btn-start').tap()
+    let state = await getState(page)
+
+    for (let waveGuard = 0; waveGuard < 14 && state.phase !== 'victory'; waveGuard += 1) {
+      state = await advanceUntilPhase(page, 'pick')
+      const picks = prioritizeSafeCrates(state.crates).slice(0, 3)
+      for (const crate of picks) {
+        await clickCrateOnCanvas(page, crate.id)
+      }
+      state = await getState(page)
+      if (state.phase === 'wave-clear') {
+        const isFinalWaveClear = state.rescuedToolIds.length === state.totalTools
+        if (isFinalWaveClear) {
+          const pageNow = await page.evaluate(() => Date.now())
+          await page.clock.pauseAt(pageNow + 400)
+          expect((await getState(page)).phase).toBe('wave-clear')
+        }
+        state = await advanceMs(page, 1250)
+      }
+    }
+
+    expect(state.phase).toBe('victory')
+    const finale = page.getByTestId('sky-finale')
+    const skipBtn = page.getByTestId('btn-skip-finale')
+    const countdown = page.getByTestId('finale-countdown')
+    const vaultGrid = page.getByTestId('vault-grid')
+
+    // At t=0 and mid-restoration (t=1000ms), View Vault stays hidden while Sky Restoration plays
+    await expect(finale).toBeVisible()
+    await expect(finale).toContainText('SKY RESTORED')
+    await expect(skipBtn).toBeHidden()
+    await expect(countdown).toBeHidden()
+    await expect(vaultGrid).toBeHidden()
+
+    await page.clock.fastForward(1000)
+    await expect(skipBtn).toBeHidden()
+    await expect(vaultGrid).toBeHidden()
+
+    // Once Sky Restoration reveal completes (1800ms), View Vault & 20s countdown appear inside viewport
+    await page.clock.fastForward(800)
+    await expect(skipBtn).toBeVisible()
+    await expect(countdown).toBeVisible()
+    await expect(countdown).toContainText('Continuing in 20s')
+    await expect(vaultGrid).toBeHidden()
+
+    const skipBox = await skipBtn.boundingBox()
+    const countdownBox = await countdown.boundingBox()
+    expect(skipBox).not.toBeNull()
+    expect(countdownBox).not.toBeNull()
+    expect(skipBox!.y).toBeGreaterThan(0)
+    expect(countdownBox!.y + countdownBox!.height).toBeLessThan(844)
+
+    // Countdown ticks down visibly and holds the victory screen until 0
+    await page.clock.fastForward(5000)
+    await expect(countdown).toContainText('Continuing in 15s')
+    await expect(vaultGrid).toBeHidden()
+
+    await page.clock.fastForward(14_000)
+    await expect(countdown).toContainText('Continuing in 1s')
+    await expect(vaultGrid).toBeHidden()
+
+    // Reaching 0 auto-advances cleanly to the Vault results screen
+    await page.clock.fastForward(1100)
+    await expect(vaultGrid).toBeVisible()
+    await expect(finale).toBeHidden()
 
     assertCleanTracker(tracker)
   })
