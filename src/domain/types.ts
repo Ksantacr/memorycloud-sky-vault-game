@@ -115,8 +115,6 @@ export interface GameViewState {
   readonly totalTools: number
   readonly collectionPercent: number
   readonly crates: readonly CrateViewDto[]
-  readonly boothResetRemainingMs: number
-  readonly boothResetPaused: boolean
   readonly entrySavedForRun: boolean
   readonly leaderboard: readonly LeaderboardEntry[]
 }

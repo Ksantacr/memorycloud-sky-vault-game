@@ -36,7 +36,7 @@ export class CommunityMeter {
   }
 
   updateGlobal(progress: CommunityProgress | undefined, status: CommunitySyncStatus): void {
-    this.label.textContent = 'Global Community Vault'
+    this.label.textContent = 'Cloud9 Global Vault'
     const notice = syncNotice(status)
     if (!progress) {
       this.count.textContent = '—'

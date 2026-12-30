@@ -58,7 +58,7 @@ test('Global Vault counts a disconnected rescue across browsers without score op
   })
   await board.goto(host + '?view=board')
   const meter = board.getByTestId('community-vault')
-  await expect(meter).toContainText('Global Community Vault')
+  await expect(meter).toContainText('Cloud9 Global Vault')
   const initial = await (await page.request.get(host + 'api/community')).json()
   await expect(meter).toContainText(initial.total.toLocaleString('en-US') + ' / 1,000')
   await page.goto(host + '?seed=42&testClock=1')
@@ -254,6 +254,7 @@ test.describe('MemoryCloud Booth Verification', () => {
       await page.goto(url)
       const playBtn = page.getByTestId('btn-play')
       await expect(playBtn).toBeVisible()
+      await expect(page.locator('.title-cobrand')).toContainText('Cloud9 × JetBrains')
 
       const canvasBox = await page.locator('canvas').boundingBox()
       expect(canvasBox).not.toBeNull()
@@ -263,6 +264,10 @@ test.describe('MemoryCloud Booth Verification', () => {
       await page.getByTestId('btn-credits').click()
       const modal = page.getByTestId('credits-modal')
       await expect(modal).toBeVisible()
+      await expect(modal).toContainText('Cloud9 × JetBrains')
+      const c9Link = modal.locator('a[href="https://cloud9.gg"]')
+      await expect(c9Link).toBeVisible()
+      await expect(c9Link.locator('img')).toBeVisible()
       const jbLink = modal.locator('a[href="https://www.jetbrains.com"]')
       await expect(jbLink).toBeVisible()
       await expect(jbLink.locator('img')).toBeVisible()
@@ -280,14 +285,18 @@ test.describe('MemoryCloud Booth Verification', () => {
     await page.goto('/?seed=42&testClock=1')
     const play = page.getByTestId('btn-play')
     await expect(play).toBeVisible()
+    await expect(page.getByTestId('btn-how-to-play')).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: /online/i })).toHaveCount(0)
     const titleSound = page.getByTestId('title-screen').getByTestId('btn-mute')
     await expect(titleSound).toBeVisible()
     expect((await titleSound.boundingBox())!.y).toBeGreaterThan((await play.boundingBox())!.y)
+
     await page.keyboard.down('Enter')
     await page.keyboard.down('Enter')
     await page.keyboard.up('Enter')
     const intro = page.getByRole('dialog', { name: 'Collect all 20 tools in record time!' })
     await expect(intro).toBeVisible()
+    await expect(intro.getByRole('checkbox')).toHaveCount(0)
     const introGuide = page.getByTestId('intro-guide')
     await expect(introGuide).toBeVisible()
     await expect(introGuide).toContainText('JetBrains')
@@ -297,16 +306,19 @@ test.describe('MemoryCloud Booth Verification', () => {
     await expect(introGuide).toContainText('SPACE')
     await expect(introGuide).toContainText('-1 LIFE')
     const startBtn = page.getByTestId('btn-start')
+    await expect(startBtn).toHaveText('START')
     await expect(startBtn).toBeFocused()
     const startBox = await startBtn.boundingBox()
     expect(startBox).not.toBeNull()
     expect(startBox!.y + startBox!.height).toBeLessThanOrEqual(674)
     expect(await advanceMs(page, 5000)).toMatchObject({ phase: 'title', elapsedMs: 0 })
     await page.keyboard.press('Escape')
+    await expect(intro).toBeHidden()
     await expect(play).toBeFocused()
     await play.tap()
     await page.keyboard.press('Enter')
     await expect(intro).toBeHidden()
+    expect((await getState(page)).phase).toBe('reveal')
     await advanceUntilPhase(page, 'drift')
     await advanceMs(page, 1800)
     const speech = await page.getByTestId('air9-speech').boundingBox()
@@ -403,6 +415,8 @@ test.describe('MemoryCloud Booth Verification', () => {
 
     expect(state.phase).toBe('gameover')
     expect(state.endReason).toBe('time-expired')
+    await expect(page.getByTestId('booth-reset-timer')).toHaveCount(0)
+    expect((await advanceMs(page, 30_000)).phase).toBe('gameover')
     const vaultImgs = page.locator('[data-testid="vault-grid"] img')
     await expect(vaultImgs).toHaveCount(20)
 
@@ -463,6 +477,10 @@ test.describe('MemoryCloud Booth Verification', () => {
 
     await boardPage.goto('http://127.0.0.1:4180/?view=board')
     await expect(boardPage.getByTestId('spectator-board')).toBeVisible()
+    await expect(boardPage.getByTestId('board-live-status')).toHaveCount(0)
+    await expect(boardPage.getByTestId('spectator-board')).not.toContainText('WAITING FOR NEXT CHALLENGER')
+    await expect(boardPage.locator('a[href="https://cloud9.gg"]')).toBeVisible()
+    await expect(boardPage.locator('a[href="https://www.jetbrains.com"]')).toBeVisible()
     await expect(boardPage.locator('audio')).toHaveCount(0)
     await expect(boardPage.getByTestId('btn-mute')).toBeVisible()
 
@@ -493,18 +511,25 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(state.rescuedToolIds.length).toBe(20)
     expect(state.collectionPercent).toBe(100)
 
-    const finale = gamePage.getByText('SKY RESTORED', { exact: true })
+    const finale = gamePage.getByTestId('sky-finale')
     await expect(finale).toBeVisible()
+    await expect(finale).toContainText('SKY RESTORED')
+    await expect(gamePage.getByTestId('vault-grid')).toBeHidden()
     await expect(gamePage.getByTestId('vault-grid')).toBeVisible()
     await expect(finale).toBeHidden()
+    await expect(gamePage.getByTestId('booth-reset-timer')).toHaveCount(0)
+    expect((await advanceMs(gamePage, 30_000)).phase).toBe('victory')
     await expect(gamePage.getByTestId('end-collection')).toContainText('20/20')
     await expect(gamePage.getByTestId('end-collection')).toContainText('100%')
     await expect(gamePage.getByTestId('end-time')).toBeVisible()
     await expect(boardPage.getByTestId('community-vault')).toContainText('20 / 1,000')
 
+    const savePrompt = gamePage.getByTestId('save-score-prompt')
+    await expect(savePrompt).toBeVisible()
     await gamePage.getByTestId('input-initials').fill('C9X')
     await gamePage.getByTestId('btn-save-score').click()
     await expect(gamePage.getByTestId('saved-notice')).toBeVisible()
+    await expect(savePrompt).toBeHidden()
 
     // Spectator Board receives BroadcastChannel leaderboard-updated live
     const boardTable = boardPage.getByTestId('board-table')
@@ -595,6 +620,53 @@ test.describe('MemoryCloud Booth Verification', () => {
 
     assertCleanTracker(tracker)
   })
+
+  test('Mobile 360x674 victory finale centers unobstructed and skip button reveals vault', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    const tracker = await setupOfflineAndErrorTracking(page)
+    await page.setViewportSize({ width: 360, height: 674 })
+    await page.goto('http://127.0.0.1:4180/?seed=7&testClock=1')
+
+    const playBtn = page.getByTestId('btn-play')
+    await expect(playBtn).toBeVisible()
+    await playBtn.tap()
+    await page.getByTestId('btn-start').click()
+    let state = await getState(page)
+    expect(state.phase).toBe('reveal')
+
+    for (let waveGuard = 0; waveGuard < 14 && state.phase !== 'victory'; waveGuard += 1) {
+      state = await advanceUntilPhase(page, 'pick')
+      const picks = prioritizeSafeCrates(state.crates).slice(0, 3)
+      for (const crate of picks) {
+        await clickCrateOnCanvas(page, crate.id)
+      }
+      state = await getState(page)
+      if (state.phase === 'wave-clear') {
+        state = await advanceMs(page, 1250)
+      }
+    }
+
+    expect(state.phase).toBe('victory')
+    const finale = page.getByTestId('sky-finale')
+    await expect(finale).toBeVisible()
+    await expect(page.getByTestId('vault-grid')).toBeHidden()
+
+    const titleBox = await finale.locator('.sky-finale-title').boundingBox()
+    expect(titleBox).not.toBeNull()
+    expect(Math.abs(titleBox!.x + titleBox!.width / 2 - 180)).toBeLessThan(24)
+    expect(Math.abs(titleBox!.y + titleBox!.height / 2 - 337)).toBeLessThan(80)
+
+    const skipBtn = page.getByTestId('btn-skip-finale')
+    await expect(skipBtn).toBeVisible({ timeout: 2000 })
+    await skipBtn.tap()
+    await expect(page.getByTestId('vault-grid')).toBeVisible()
+    await expect(finale).toBeHidden()
+    await expect(page.getByTestId('input-initials')).not.toBeFocused()
+
+    assertCleanTracker(tracker)
+  })
 })
 
 test.describe('MemoryCloud Booth Stress', () => {
@@ -654,7 +726,7 @@ test.describe('MemoryCloud Booth Stress', () => {
       if (usePlayAgainReset) {
         await page.getByTestId('btn-play-again').click({ force: true })
       } else {
-        await advanceMs(page, 20_500)
+        await page.getByTestId('btn-home').click({ force: true })
       }
 
       const postReset = await page.evaluate((expectTitle) => {

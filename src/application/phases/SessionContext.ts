@@ -7,7 +7,6 @@ export interface SessionContext {
   tickPhaseTimer(dtMs: number): boolean
   stepDrift(dtMs: number): void
   stepPickClock(dtMs: number): void
-  stepBoothReset(dtMs: number): void
   prepareRevealPhase(): void
   prepareWrapPhase(): void
   prepareDriftPhase(): void

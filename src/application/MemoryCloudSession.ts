@@ -41,7 +41,6 @@ import type {
 
 const FIXED_STEP_MS = 10
 const MAX_FRAME_DELTA_MS = 100
-const BOOTH_AUTO_RESET_MS = 20_000
 const XRAY_SCAN_DURATION_MS = 1500
 const TIME_PICKUP_IMMEDIATE_MS = 3000
 const TIME_PICKUP_CUSHION_MS = 2000
@@ -109,8 +108,6 @@ export class MemoryCloudSession implements SessionContext {
   private _driftTempo: DriftTempo = 'slow'
   private _driftProgress = 0
   private _xRayRemainingMs = 0
-  private _boothResetRemainingMs = 0
-  private _boothResetPaused = false
   private _entrySavedForRun = false
   private _finalStretchEmitted = false
   private _lastCountdownSecond: number | null = null
@@ -226,10 +223,6 @@ export class MemoryCloudSession implements SessionContext {
     this._broadcast?.publish({ type: 'leaderboard-updated', entries })
   }
 
-  pauseBoothAutoReset(paused: boolean): void {
-    this._boothResetPaused = paused
-  }
-
   getAir9Speech(): Air9SpeechDto | null {
     return this._air9.getCurrentSpeech()
   }
@@ -261,8 +254,6 @@ export class MemoryCloudSession implements SessionContext {
       totalTools: this._vault.totalCount(),
       collectionPercent: this._vault.completionPercent(),
       crates: this._crates.toDtos(),
-      boothResetRemainingMs: this._boothResetRemainingMs,
-      boothResetPaused: this._boothResetPaused,
       entrySavedForRun: this._entrySavedForRun,
       leaderboard: this._leaderboard.entries(),
     }
@@ -328,17 +319,6 @@ export class MemoryCloudSession implements SessionContext {
     this.emitCountdownIfCrossed()
   }
 
-  stepBoothReset(dtMs: number): void {
-    if (this._boothResetPaused) {
-      return
-    }
-    this._boothResetRemainingMs = Math.max(0, this._boothResetRemainingMs - dtMs)
-    this._phaseRemainingMs = this._boothResetRemainingMs
-    if (this._boothResetRemainingMs <= 0) {
-      this.resetToTitle()
-    }
-  }
-
   prepareRevealPhase(): void {
     const revealMs = this._currentPlan?.timing.revealMs ?? 2600
     this._phaseRemainingMs = revealMs
@@ -380,9 +360,7 @@ export class MemoryCloudSession implements SessionContext {
   }
 
   prepareEndPhase(): void {
-    this._boothResetRemainingMs = BOOTH_AUTO_RESET_MS
-    this._boothResetPaused = false
-    this._phaseRemainingMs = BOOTH_AUTO_RESET_MS
+    this._phaseRemainingMs = 0
     this._crates = this._crates.zeroVelocities().revealAll(true)
   }
 
@@ -603,8 +581,6 @@ export class MemoryCloudSession implements SessionContext {
     this._driftTempo = 'slow'
     this._driftProgress = 0
     this._xRayRemainingMs = 0
-    this._boothResetRemainingMs = 0
-    this._boothResetPaused = false
     this._entrySavedForRun = false
     this._finalStretchEmitted = false
     this._lastCountdownSecond = null

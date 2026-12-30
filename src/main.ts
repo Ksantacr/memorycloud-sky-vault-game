@@ -174,7 +174,11 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
   connection.className = 'run-connection'
   connection.setAttribute('role', 'status')
   connection.hidden = true
-  let noticeTimer = 0
+  let connectingTimer = 0
+  const clearConnectingTimer = (): void => {
+    window.clearTimeout(connectingTimer)
+    connectingTimer = 0
+  }
   const session = new MemoryCloudSession({
     random: { next: () => (online?.random ?? offlineRandom).next() },
     leaderboardRepository: repository,
@@ -204,24 +208,33 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     },
   })
 
-  const begin = async (ranked: boolean): Promise<void> => {
+  const begin = async (): Promise<void> => {
     if (connecting) return
     audio.unlock()
     online = undefined
-    if (ranked && endpoint) {
+    if (endpoint) {
       connecting = true
       uiRoot.inert = true
-      connection.textContent = 'Connecting…'
-      connection.hidden = false
-      online = await OnlineRun.open(endpoint)
+      connection.hidden = true
+      connectingTimer = window.setTimeout(() => {
+        if (!connecting || disposed) return
+        connection.textContent = 'Connecting…'
+        connection.hidden = false
+      }, 350)
+      try {
+        online = await OnlineRun.open(endpoint)
+      } finally {
+        clearConnectingTimer()
+        connection.hidden = true
+        if (!disposed) {
+          connecting = false
+          uiRoot.inert = false
+        }
+      }
       if (disposed) return
-      connecting = false
-      uiRoot.inert = false
-      connection.textContent = online ? 'Online run' : 'Offline · Scores stay on this device'
-      noticeTimer = window.setTimeout(() => { connection.hidden = true }, 2500)
       lastTimestamp = performance.now()
     }
-    endScreen.setSaveNotice('Saved to Booth Top 10!')
+    endScreen.setSaveNotice('Saved to Leaderboard!')
     session.startRun()
     syncAll()
   }
@@ -235,16 +248,14 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
   }
   void refreshOnlineLeaderboard()
 
-  const titleScreen = new TitleScreen({ onPlay: begin, onlineAvailable: Boolean(endpoint) })
+  const titleScreen = new TitleScreen({ onPlay: () => void begin() })
 
   const playAgain = (): void => {
-    if (!online) return void begin(false)
-    session.resetToTitle()
-    syncAll()
-    titleScreen.openIntro()
+    void begin()
   }
 
   const endScreen = new VaultEndScreen({
+    onlineAvailable: Boolean(endpoint),
     onHome: () => {
       session.resetToTitle()
       syncAll()
@@ -254,18 +265,21 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
       audio.unlock()
       const entry = session.saveLeaderboardEntry(initials)
       const run = online
+      if (entry && !run) {
+        endScreen.setSaveNotice('Saved to Leaderboard!')
+      }
       if (entry && run) {
-        endScreen.setSaveNotice('Saved to Booth · Verifying…')
-        void run.submit(entry).then(verified => {
+        endScreen.setSaveNotice('Saving · Verifying…')
+        void run.submit(entry).then((verified) => {
           if (run !== online || disposed) return
           if (verified) void refreshOnlineLeaderboard()
-          endScreen.setSaveNotice(verified ? 'Verified · Saved online and to Booth' : 'Saved to Booth · Online save unconfirmed')
+          endScreen.setSaveNotice(
+            verified
+              ? 'Verified · Saved to Leaderboard!'
+              : 'Saved locally · Online leaderboard unreachable',
+          )
         })
       }
-      syncAll()
-    },
-    onPauseReset: (paused) => {
-      session.pauseBoothAutoReset(paused)
       syncAll()
     },
   })
@@ -383,12 +397,12 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
       return
     }
     if (key === 'enter' && !isTyping) {
-      if (state.phase === 'title' && !target?.closest('button, a')) {
+      if (state.phase === 'title' && !titleScreen.isModalOpen && !target?.closest('button, a')) {
         event.preventDefault()
         titleScreen.openIntro()
         return
       }
-      if ((state.phase === 'victory' || state.phase === 'gameover') && !isTyping) {
+      if ((state.phase === 'victory' || state.phase === 'gameover') && !isTyping && !endScreen.isFinalePlaying) {
         event.preventDefault()
         playAgain()
       }
@@ -447,7 +461,8 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
 
   return () => {
     disposed = true
-    window.clearTimeout(noticeTimer)
+    clearConnectingTimer()
+    connection.hidden = true
     window.cancelAnimationFrame(rafId)
     window.removeEventListener('keydown', handleKeyDown)
     window.removeEventListener('resize', handleResize)

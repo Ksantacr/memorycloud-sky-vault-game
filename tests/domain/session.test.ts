@@ -294,21 +294,27 @@ describe('MemoryCloudSession core loop', () => {
     expect(session.getViewState().lives).toBe(2)
   })
 
-  it('pauses and resumes the 20s booth auto-reset timer on end screen', () => {
+  it('stays on gameover indefinitely until explicitly reset or restarted', () => {
     const { session } = createSession(31)
     session.startRun()
     advanceToPick(session)
     session.advanceDeterministic(session.getViewState().phaseRemainingMs + 20)
     expect(session.getViewState().phase).toBe('gameover')
 
-    session.pauseBoothAutoReset(true)
-    session.advanceDeterministic(25_000)
+    session.advanceDeterministic(60_000)
     expect(session.getViewState().phase).toBe('gameover')
 
-    session.pauseBoothAutoReset(false)
-    session.advanceDeterministic(20_000)
+    session.resetToTitle()
     expect(session.getViewState().phase).toBe('title')
     expect(session.getAir9Speech()?.line).toBe('Vault locked. Ready to track?')
+
+    session.startRun()
+    advanceToPick(session)
+    session.advanceDeterministic(session.getViewState().phaseRemainingMs + 20)
+    expect(session.getViewState().phase).toBe('gameover')
+
+    session.startRun()
+    expect(session.getViewState().phase).toBe('reveal')
   })
 })
 
