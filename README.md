@@ -8,6 +8,7 @@
 
 - **Live Demo:** [MemoryCloud](https://memorycloud-sky-vault.vercel.app/)
 - **Demo Video:** [Demo](https://www.youtube.com/watch?v=ak20bcIEOO0)
+- **AI Workflow Showcase:** [AI_SHOWCASE.md](AI_SHOWCASE.md) · [Short Build Clip on X](https://x.com/ksantacruzb/status/2138029973143486943)
 
 ---
 
