@@ -249,6 +249,9 @@ test.describe('Devpost Booth Media Capture (3:2 1500x1000)', () => {
     expect(state.phase).toBe('victory')
     expect(state.rescuedToolIds.length).toBe(20)
 
+    const skipBtn = page.getByTestId('btn-skip-finale')
+    await expect(skipBtn).toBeVisible({ timeout: 4000 })
+    await skipBtn.click()
     await expect(page.getByTestId('vault-grid')).toBeVisible()
     await expect(page.getByTestId('sky-finale')).toBeHidden()
     await page.getByTestId('input-initials').fill('C9X')
