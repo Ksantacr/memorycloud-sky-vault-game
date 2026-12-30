@@ -2098,7 +2098,7 @@ button {
     gap: 3px;
   }
 
-  /* PLAY gets row 1; secondary links balance cleanly across rows 2-3 with >= 44px targets */
+  /* PLAY gets row 1; the two secondary actions and mute button share row 2 */
   .title-actions-card {
     width: min(370px, calc(100vw - 32px));
     gap: 8px;
@@ -2110,10 +2110,10 @@ button {
     min-height: 50px;
   }
   .title-actions-card .title-secondary-link {
-    flex: 1 1 44%;
+    flex: 1;
     justify-content: center;
     min-height: 44px;
-    padding: 8px 10px;
+    padding: 6px;
     font-size: 13px;
     line-height: 1.2;
     text-align: center;

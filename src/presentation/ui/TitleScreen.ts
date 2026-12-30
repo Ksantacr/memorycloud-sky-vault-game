@@ -22,7 +22,6 @@ export class TitleScreen {
 
   private readonly callbacks: TitleScreenCallbacks
   private readonly playBtn: HTMLButtonElement
-  private readonly howToPlayBtn: HTMLButtonElement
   private readonly creditsBtn: HTMLButtonElement
   private readonly credits: TitleModal
   private readonly intro: TitleModal
@@ -30,13 +29,11 @@ export class TitleScreen {
   private helpButton: HTMLButtonElement | null = null
   private activeModal: TitleModal | null = null
 
-  private readonly handlePlay = (): void => {
-    this.callbacks.onPlay()
-  }
-
   private readonly handleStart = (): void => {
     if (this.activeModal !== this.intro) return
-    this.closeModal()
+    if (this.isPaused) return this.closeModal()
+    this.closeModal(false)
+    this.callbacks.onPlay()
   }
 
   get tutorialBackdrop(): HTMLElement {
@@ -58,8 +55,8 @@ export class TitleScreen {
     this.openModal(this.intro, this.startBtn)
   }
 
-  private readonly handleOpenIntro = (): void => {
-    this.startBtn.textContent = 'GOT IT'
+  readonly openIntro = (): void => {
+    this.startBtn.textContent = 'START'
     this.openModal(this.intro, this.startBtn)
   }
 
@@ -121,12 +118,7 @@ export class TitleScreen {
     this.playBtn = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'PLAY')
     this.playBtn.type = 'button'
     this.playBtn.setAttribute('data-testid', 'btn-play')
-    this.playBtn.addEventListener('click', this.handlePlay)
-
-    this.howToPlayBtn = createElement('button', 'title-secondary-link', 'How to Play')
-    this.howToPlayBtn.type = 'button'
-    this.howToPlayBtn.setAttribute('data-testid', 'btn-how-to-play')
-    this.howToPlayBtn.addEventListener('click', this.handleOpenIntro)
+    this.playBtn.addEventListener('click', this.openIntro)
 
     const boardLink = createElement('a', 'title-secondary-link', 'Spectator Board')
     boardLink.dataset.openBoard = ''
@@ -138,12 +130,12 @@ export class TitleScreen {
     this.creditsBtn.setAttribute('data-testid', 'btn-credits')
     this.creditsBtn.addEventListener('click', this.handleOpenCredits)
 
-    this.actions.append(this.playBtn, this.howToPlayBtn, boardLink, this.creditsBtn)
+    this.actions.append(this.playBtn, boardLink, this.creditsBtn)
     dock.append(this.community.element, this.actions)
 
     this.credits = buildModal(this.creditsBtn, 'credits', 'Credits & Licenses')
     appendCredits(this.credits.card)
-    this.intro = buildModal(this.howToPlayBtn, 'intro', 'Collect all 20 tools in record time!')
+    this.intro = buildModal(this.playBtn, 'intro', 'Collect all 20 tools in record time!')
     this.startBtn = appendIntro(this.intro.card)
     this.startBtn.addEventListener('click', this.handleStart)
     for (const modal of [this.credits, this.intro]) {
@@ -181,11 +173,11 @@ export class TitleScreen {
     if (this.helpButton) {
       this.helpButton.focus()
       this.helpButton = null
-      this.startBtn.textContent = 'GOT IT'
+      this.startBtn.textContent = 'START'
       return
     }
     if (modal === this.intro) {
-      this.startBtn.textContent = 'GOT IT'
+      this.startBtn.textContent = 'START'
     }
     if (restoreFocus && !this.element.classList.contains('is-hidden')) {
       modal.opener.focus()
@@ -193,8 +185,7 @@ export class TitleScreen {
   }
 
   dispose(): void {
-    this.playBtn.removeEventListener('click', this.handlePlay)
-    this.howToPlayBtn.removeEventListener('click', this.handleOpenIntro)
+    this.playBtn.removeEventListener('click', this.openIntro)
     this.startBtn.removeEventListener('click', this.handleStart)
     this.creditsBtn.removeEventListener('click', this.handleOpenCredits)
     for (const modal of [this.credits, this.intro]) {
@@ -355,7 +346,7 @@ function appendIntro(card: HTMLElement): HTMLButtonElement {
   tips.id = 'mc-intro-tips'
   card.setAttribute('aria-describedby', tips.id)
   const guide = buildIntroGuide()
-  const start = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'GOT IT')
+  const start = createElement('button', 'mc-btn mc-btn-primary title-btn-play', 'START')
   start.type = 'button'
   start.setAttribute('data-testid', 'btn-start')
   card.append(tips, guide, start)

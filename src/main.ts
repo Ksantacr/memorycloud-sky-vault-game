@@ -399,7 +399,7 @@ function mountGameMode(root: HTMLElement, params: URLSearchParams, audio: Hybrid
     if (key === 'enter' && !isTyping) {
       if (state.phase === 'title' && !titleScreen.isModalOpen && !target?.closest('button, a')) {
         event.preventDefault()
-        void begin()
+        titleScreen.openIntro()
         return
       }
       if ((state.phase === 'victory' || state.phase === 'gameover') && !isTyping && !endScreen.isFinalePlaying) {

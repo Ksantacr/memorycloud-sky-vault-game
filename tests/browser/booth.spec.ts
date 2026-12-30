@@ -63,6 +63,7 @@ test('Global Vault counts a disconnected rescue across browsers without score op
   await expect(meter).toContainText(initial.total.toLocaleString('en-US') + ' / 1,000')
   await page.goto(host + '?seed=42&testClock=1')
   await page.getByTestId('btn-play').click()
+  await page.getByTestId('btn-start').click()
   const state = await advanceUntilPhase(page, 'pick')
   await page.route('**/api/community', route => route.abort())
   await clickCrateOnCanvas(page, state.crates.find(c => c.content.kind === 'collectible')!.id)
@@ -278,19 +279,21 @@ test.describe('MemoryCloud Booth Verification', () => {
     assertCleanTracker(tracker)
   })
 
-  test('How to Play modal stays paused, Enter starts directly, and mobile HUD stays readable', async ({ page }) => {
+  test('Intro waits for confirmation and keeps the mobile HUD readable', async ({ page }) => {
     const tracker = await setupOfflineAndErrorTracking(page)
     await page.setViewportSize({ width: 360, height: 674 })
     await page.goto('/?seed=42&testClock=1')
     const play = page.getByTestId('btn-play')
     await expect(play).toBeVisible()
+    await expect(page.getByTestId('btn-how-to-play')).toHaveCount(0)
     await expect(page.getByRole('checkbox', { name: /online/i })).toHaveCount(0)
     const titleSound = page.getByTestId('title-screen').getByTestId('btn-mute')
     await expect(titleSound).toBeVisible()
     expect((await titleSound.boundingBox())!.y).toBeGreaterThan((await play.boundingBox())!.y)
 
-    const howToPlay = page.getByTestId('btn-how-to-play')
-    await howToPlay.tap()
+    await page.keyboard.down('Enter')
+    await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
     const intro = page.getByRole('dialog', { name: 'Collect all 20 tools in record time!' })
     await expect(intro).toBeVisible()
     await expect(intro.getByRole('checkbox')).toHaveCount(0)
@@ -303,7 +306,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     await expect(introGuide).toContainText('SPACE')
     await expect(introGuide).toContainText('-1 LIFE')
     const startBtn = page.getByTestId('btn-start')
-    await expect(startBtn).toHaveText('GOT IT')
+    await expect(startBtn).toHaveText('START')
     await expect(startBtn).toBeFocused()
     const startBox = await startBtn.boundingBox()
     expect(startBox).not.toBeNull()
@@ -311,15 +314,10 @@ test.describe('MemoryCloud Booth Verification', () => {
     expect(await advanceMs(page, 5000)).toMatchObject({ phase: 'title', elapsedMs: 0 })
     await page.keyboard.press('Escape')
     await expect(intro).toBeHidden()
-    await expect(howToPlay).toBeFocused()
-    await howToPlay.tap()
-    await startBtn.tap()
-    await expect(intro).toBeHidden()
-    expect(await getState(page)).toMatchObject({ phase: 'title', elapsedMs: 0 })
-
-    // Blur the restored How to Play button so Enter starts the run instead of reopening the guide.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await expect(play).toBeFocused()
+    await play.tap()
     await page.keyboard.press('Enter')
+    await expect(intro).toBeHidden()
     expect((await getState(page)).phase).toBe('reveal')
     await advanceUntilPhase(page, 'drift')
     await advanceMs(page, 1800)
@@ -351,6 +349,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     await expect(page.getByTestId('btn-play')).toBeVisible()
 
     await page.getByTestId('btn-play').click()
+    await page.getByTestId('btn-start').click()
     let state = await getState(page)
     expect(state.phase).toBe('reveal')
 
@@ -410,6 +409,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     // Route 1: Timer expiry -> gameover ('time-expired') with 20 SVG tiles
     await page.goto('http://127.0.0.1:4180/?seed=11&testClock=1')
     await page.getByTestId('btn-play').click()
+    await page.getByTestId('btn-start').click()
     let state = await advanceUntilPhase(page, 'pick')
     state = await advanceMs(page, state.phaseRemainingMs + 250)
 
@@ -492,6 +492,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     await expect(gamePage.getByTestId('btn-mute')).toHaveAttribute('data-sound-state', 'muted')
     await gamePage.keyboard.press('m')
     await gamePage.getByTestId('btn-play').click()
+    await gamePage.getByTestId('btn-start').click()
 
     let state = await getState(gamePage)
     for (let waveGuard = 0; waveGuard < 14 && state.phase !== 'victory'; waveGuard += 1) {
@@ -579,6 +580,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     ).toBe(true)
 
     await page.getByTestId('btn-play').click()
+    await page.getByTestId('btn-start').click()
 
     await expect(muteBtn).toBeVisible()
     await expect(muteBtn).toContainText('SOUND ON')
@@ -630,6 +632,7 @@ test.describe('MemoryCloud Booth Verification', () => {
     const playBtn = page.getByTestId('btn-play')
     await expect(playBtn).toBeVisible()
     await playBtn.tap()
+    await page.getByTestId('btn-start').click()
     let state = await getState(page)
     expect(state.phase).toBe('reveal')
 
@@ -700,6 +703,7 @@ test.describe('MemoryCloud Booth Stress', () => {
 
       if (usePlayAgainReset) {
         await page.getByTestId('btn-play').click({ force: true })
+        await page.getByTestId('btn-start').click({ force: true })
       }
 
       // Fast-forward reveal + wrap + drift + pick into gameover

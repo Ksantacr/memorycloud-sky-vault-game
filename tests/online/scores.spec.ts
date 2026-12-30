@@ -5,6 +5,8 @@ const PICK_AT_MS = 8000
 async function startRun(page: Page, path = '/') {
   await page.goto(path)
   await page.getByTestId('btn-play').click()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await page.getByTestId('btn-start').click()
 }
 
 async function save(page: Page) {
@@ -80,6 +82,6 @@ test('failed submission keeps the local entry and replay starts directly with a 
   await page.getByTestId('btn-play-again').click()
   await expect.poll(() => page.evaluate(() => window.__memoryCloudTelemetry!.getState().phase)).toBe('reveal')
   await expect(page.getByRole('checkbox')).toHaveCount(0)
-  await expect(page.getByTestId('btn-start')).toHaveCount(0)
+  await expect(page.getByTestId('intro-modal')).toBeHidden()
   expect(methods.filter(m => m !== 'GET')).toEqual(['POST', 'PUT', 'POST'])
 })
