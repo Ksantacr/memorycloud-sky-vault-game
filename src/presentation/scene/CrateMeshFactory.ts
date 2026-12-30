@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { getToolMeta } from '../../domain/catalog/JetBrainsCatalog'
 import type { CrateContent, CrateKind, CrateViewDto, GamePhaseName, JetBrainsToolId } from '../../domain/types'
-import { loadLogoCanvasTexture } from '../../infrastructure/assets/jetbrainsIcons'
+import { loadLogoCanvasTexture } from '../../infrastructure/assets/jetbrainsLogoTextures'
 import { BUG_SVG } from '../BugIcon'
 
 const BODY_WIDTH = 0.78

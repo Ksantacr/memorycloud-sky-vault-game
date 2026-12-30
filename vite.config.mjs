@@ -21,6 +21,17 @@ function readLicenseIfPresent(filePath) {
 }
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/[\\/]node_modules[\\/]three[\\/]/.test(id)) {
+            return 'vendor-three'
+          }
+        },
+      },
+    },
+  },
   plugins: [
     {
       name: 'distribution-notices',

@@ -475,8 +475,18 @@ test.describe('MemoryCloud Booth Verification', () => {
     const gameTracker = await setupOfflineAndErrorTracking(gamePage)
     const boardTracker = await setupOfflineAndErrorTracking(boardPage)
 
+    const boardScripts: string[] = []
+    boardPage.on('request', (request) => {
+      if (request.resourceType() === 'script') boardScripts.push(request.url())
+    })
+
     await boardPage.goto('http://127.0.0.1:4180/?view=board')
     await expect(boardPage.getByTestId('spectator-board')).toBeVisible()
+    expect(boardScripts.length).toBeGreaterThan(0)
+    expect(
+      boardScripts.some((url) => /vendor-three|mountGameMode/i.test(url)),
+      `Spectator board must not load 3D game chunks: ${boardScripts.join(', ')}`,
+    ).toBe(false)
     await expect(boardPage.getByTestId('board-live-status')).toHaveCount(0)
     await expect(boardPage.getByTestId('spectator-board')).not.toContainText('WAITING FOR NEXT CHALLENGER')
     await expect(boardPage.locator('a[href="https://cloud9.gg"]')).toBeVisible()
