@@ -244,7 +244,7 @@ export function mountGameMode(
   const stopVault = globalVault?.watch((progress, status) => {
     titleScreen.community.updateGlobal(progress, status)
     endScreen.community.updateGlobal(progress, status)
-  })
+  }, { pollIntervalMs: 0 })
   if (!globalVault) refreshCommunity()
   const contribute = (): void => {
     if (globalVault) return globalVault.contribute()
