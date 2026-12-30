@@ -152,6 +152,18 @@
   }
 }
 
+@media (max-width: 760px) and (orientation: portrait) {
+  .has-finale.is-finale-playing .sky-finale {
+    justify-content: flex-start;
+    padding: max(84px, calc(env(safe-area-inset-top) + 74px)) 16px 128px;
+  }
+
+  .has-finale.is-finale-playing .sky-finale-burst {
+    top: max(12px, env(safe-area-inset-top));
+    width: min(72vw, 320px);
+  }
+}
+
 .vault-buttons .mc-btn {
   min-height: 44px;
 }
