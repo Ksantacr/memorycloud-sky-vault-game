@@ -61,6 +61,7 @@ export class SkyVaultScene {
   private trauma = 0
   private orbitAngle = 0
   private finaleTime = 0
+  private victoryBlend = 0
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   private viewportWidth = 1
   private viewportHeight = 1
@@ -418,11 +419,23 @@ export class SkyVaultScene {
   }
 
   private updateCamera(dtSec: number): void {
-    const celebrating = this.currentPhase === 'victory' && !this.reducedMotion.matches
-    this.finaleTime = celebrating ? Math.min(1, this.finaleTime + dtSec / 2.2) : 0
-    const sweep = Math.sin(Math.PI * this.finaleTime)
-    if (celebrating) this.orbitAngle += dtSec * (0.22 + sweep * 0.55)
-    if (!celebrating) {
+    const isVictory = this.currentPhase === 'victory'
+    const reduced = this.reducedMotion.matches
+    const fullMotionVictory = isVictory && !reduced
+
+    this.victoryBlend = isVictory
+      ? Math.min(1, this.victoryBlend + dtSec / 1.4)
+      : Math.max(0, this.victoryBlend - dtSec / 0.6)
+    this.finaleTime = fullMotionVictory ? Math.min(1, this.finaleTime + dtSec / 2.2) : 0
+    const sweep = fullMotionVictory ? Math.sin(Math.PI * this.finaleTime) : 0
+
+    if (fullMotionVictory) {
+      this.orbitAngle += dtSec * (0.46 + sweep * 0.44)
+    }
+    if (isVictory && reduced) {
+      this.orbitAngle += dtSec * 0.36
+    }
+    if (!isVictory) {
       const returnEase = 1 - Math.exp(-3.5 * dtSec)
       const wrapped = Math.atan2(Math.sin(this.orbitAngle), Math.cos(this.orbitAngle))
       this.orbitAngle = wrapped * (1 - returnEase)
@@ -433,7 +446,11 @@ export class SkyVaultScene {
     const aspectFactor = this.camera.aspect < 1.35
       ? Math.min(1.62, 1.35 / Math.max(this.camera.aspect, 0.55))
       : 1.0
-    const distScale = aspectFactor * (1 - 0.12 * sweep)
+    const isPortrait = this.camera.aspect < 1.0
+    const portraitZoom = isPortrait && !reduced ? 0.14 * this.victoryBlend : 0
+    const portraitDrop = isPortrait && !reduced ? 0.16 * this.victoryBlend : 0
+    const distScale = aspectFactor * (1 - portraitZoom - 0.1 * sweep)
+    const heightScale = aspectFactor * (1 - portraitDrop - 0.08 * sweep)
 
     const breathX = Math.sin(this.elapsedSec * 0.45) * 0.14
     const breathY = Math.cos(this.elapsedSec * 0.62) * 0.09
@@ -441,7 +458,7 @@ export class SkyVaultScene {
     const baseRadius = Math.hypot(CAM_BASE_POS.x, CAM_BASE_POS.z) * distScale
     const cx = Math.sin(this.orbitAngle) * baseRadius + breathX
     const cz = Math.cos(this.orbitAngle) * baseRadius
-    const cy = CAM_BASE_POS.y * distScale + breathY
+    const cy = CAM_BASE_POS.y * heightScale + breathY
 
     const shakeMag = this.trauma * this.trauma * 0.42
     const shakeX = Math.sin(this.elapsedSec * 52.0) * shakeMag

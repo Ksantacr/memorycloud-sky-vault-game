@@ -8,6 +8,10 @@ interface TelemetryCrate {
   }
   readonly isOpen: boolean
   readonly isPicked: boolean
+  readonly position: {
+    readonly x: number
+    readonly z: number
+  }
 }
 
 interface TelemetryState {
@@ -679,7 +683,18 @@ test.describe('MemoryCloud Booth Verification', () => {
     const titleBox = await finale.locator('.sky-finale-title').boundingBox()
     expect(titleBox).not.toBeNull()
     expect(Math.abs(titleBox!.x + titleBox!.width / 2 - 180)).toBeLessThan(24)
-    expect(Math.abs(titleBox!.y + titleBox!.height / 2 - 337)).toBeLessThan(80)
+    expect(titleBox!.y).toBeGreaterThanOrEqual(64)
+    expect(titleBox!.y + titleBox!.height).toBeLessThan(260)
+
+    const outerCrate = [...state.crates].sort(
+      (a, b) => Math.hypot(b.position.x, b.position.z) - Math.hypot(a.position.x, a.position.z),
+    )[0]
+    const posBefore = await getCrateScreenPos(page, outerCrate.id)
+    expect(posBefore).not.toBeNull()
+    await page.waitForTimeout(650)
+    const posAfter = await getCrateScreenPos(page, outerCrate.id)
+    expect(posAfter).not.toBeNull()
+    expect(Math.hypot(posAfter!.x - posBefore!.x, posAfter!.y - posBefore!.y)).toBeGreaterThan(8)
 
     await expect(skipBtn).toBeVisible({ timeout: 4000 })
     await expect(countdown).toBeVisible()
@@ -771,6 +786,43 @@ test.describe('MemoryCloud Booth Verification', () => {
     await page.clock.fastForward(1100)
     await expect(vaultGrid).toBeVisible()
     await expect(finale).toBeHidden()
+
+    assertCleanTracker(tracker)
+  })
+
+  test('Mobile 390x844 victory still orbits under reduced motion', async ({ page }) => {
+    test.setTimeout(90_000)
+    const tracker = await setupOfflineAndErrorTracking(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('http://127.0.0.1:4180/?seed=7&testClock=1')
+
+    await page.getByTestId('btn-play').tap()
+    await page.getByTestId('btn-start').tap()
+    let state = await getState(page)
+
+    for (let waveGuard = 0; waveGuard < 14 && state.phase !== 'victory'; waveGuard += 1) {
+      state = await advanceUntilPhase(page, 'pick')
+      const picks = prioritizeSafeCrates(state.crates).slice(0, 3)
+      for (const crate of picks) {
+        await clickCrateOnCanvas(page, crate.id)
+      }
+      state = await getState(page)
+      if (state.phase === 'wave-clear') {
+        state = await advanceMs(page, 1250)
+      }
+    }
+
+    expect(state.phase).toBe('victory')
+    const outerCrate = [...state.crates].sort(
+      (a, b) => Math.hypot(b.position.x, b.position.z) - Math.hypot(a.position.x, a.position.z),
+    )[0]
+    const posBefore = await getCrateScreenPos(page, outerCrate.id)
+    expect(posBefore).not.toBeNull()
+    await page.waitForTimeout(700)
+    const posAfter = await getCrateScreenPos(page, outerCrate.id)
+    expect(posAfter).not.toBeNull()
+    expect(Math.hypot(posAfter!.x - posBefore!.x, posAfter!.y - posBefore!.y)).toBeGreaterThan(8)
 
     assertCleanTracker(tracker)
   })
