@@ -7,7 +7,7 @@
 **MemoryCloud: Sky Vault** is a fast, sunlit 3D arcade memory mini-game built for live Cloud9 & JetBrains event booths and instant browser play. Players memorize drifting 3D vault crates, track choreographed slow-to-fast trajectories, dodge red Glitch Bugs, trigger holographic X-Ray Scans, and rescue all **20 non-respawning JetBrains tools** with a speed bonus for finishing under three minutes.
 
 - **Live Demo:** [MemoryCloud](https://memorycloud-sky-vault.vercel.app/)
-- **Demo Video:** [Demo](https://www.youtube.com/watch?v=ak20bcIEOO0)
+- **Demo Video:** [Demo](https://www.youtube.com/watch?v=urOeCTkUg1M)
 - **AI Workflow Showcase:** [AI_SHOWCASE.md](AI_SHOWCASE.md) · [Short Build Clip on X](https://x.com/ksantacruzb/status/2138029973143486943)
 
 ---
